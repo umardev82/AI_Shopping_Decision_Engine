@@ -110,3 +110,14 @@ The expected answers in `evals/intent_100.tsv` were written together with the ru
 - There are no accounts. A visitor is a signed cookie, so clearing cookies loses the profile.
 - Currency conversion is approximate, and is used for budgets and ranking only. The retailer's own price is always shown.
 - Before launch: privacy policy, retailer and provider terms, HTTPS, error monitoring, database backups.
+
+## Deploy to a Google Cloud server
+
+```powershell
+gcloud auth login
+powershell -ExecutionPolicy Bypass -File scripts\deploy.ps1 -Project YOUR_PROJECT_ID
+```
+
+Step-by-step guide (Roman Urdu), deploying from GitHub: [DEPLOY_GCP.md](DEPLOY_GCP.md).
+
+The script opens ports 80 and 443 for that server, copies the app and the API keys from `backend/.env`, installs Docker, and starts everything with HTTPS. Without `-Site your.domain` it uses a free `sslip.io` name made from the server's IP. Run it again to publish a change; data and secrets on the server are kept. The admin token is in `~/shopping/.env` on the server.

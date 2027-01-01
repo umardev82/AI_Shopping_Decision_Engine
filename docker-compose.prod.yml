@@ -1,0 +1,13 @@
+# Public server. Adds HTTPS in front. Use: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+services:
+  caddy:
+    image: caddy:2-alpine
+    environment: { SITE_ADDRESS: "${SITE_ADDRESS:?set SITE_ADDRESS, e.g. shop.example.com}" }
+    ports: ["80:80", "443:443"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
+    depends_on: [api, web]
+    restart: unless-stopped
+  web:
+    ports: !reset []
+    restart: unless-stopped
+volumes: { caddy: {} }

@@ -1,0 +1,13 @@
+# Gets and renews the certificate by itself. Ports 80 and 443 must be open.
+{$SITE_ADDRESS} {
+	encode gzip
+	request_body {
+		max_size 12MB
+	}
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+	handle {
+		reverse_proxy web:80
+	}
+}
