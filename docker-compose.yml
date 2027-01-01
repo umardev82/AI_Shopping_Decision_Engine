@@ -1,0 +1,53 @@
+# Set POSTGRES_PASSWORD, SECRET_KEY and ADMIN_TOKEN in a .env file next to this one, then: docker compose up --build
+x-backend: &backend
+  build: ./backend
+  environment: &env
+    ENVIRONMENT: ${ENVIRONMENT:-development}
+    DATABASE_URL: postgresql+asyncpg://shopping:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/shopping
+    SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY}
+    ADMIN_TOKEN: ${ADMIN_TOKEN:?set ADMIN_TOKEN}
+    DATA_MODE: ${DATA_MODE:-demo}
+    TAVILY_API_KEY: ${TAVILY_API_KEY:-}
+    SERPAPI_API_KEY: ${SERPAPI_API_KEY:-}
+    FIRECRAWL_API_KEY: ${FIRECRAWL_API_KEY:-}
+    OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    TRYON_PROVIDER: ${TRYON_PROVIDER:-mock}
+    GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT:-}
+    REDIS_URL: redis://redis:6379/0
+    TRUST_PROXY: "true"
+  volumes: [photos:/app/private_storage]
+  restart: unless-stopped
+services:
+  db:
+    image: postgres:17-alpine
+    environment: { POSTGRES_USER: shopping, POSTGRES_DB: shopping, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}" }
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U shopping"], interval: 3s, retries: 20 }
+    restart: unless-stopped
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes --maxmemory-policy noeviction
+    volumes: [redis:/data]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 3s, retries: 20 }
+    restart: unless-stopped
+  migrate:
+    <<: *backend
+    command: alembic upgrade head
+    restart: "no"
+    depends_on: { db: { condition: service_healthy } }
+  api:
+    <<: *backend
+    depends_on: &ready { migrate: { condition: service_completed_successfully }, redis: { condition: service_healthy } }
+  worker:
+    <<: *backend
+    command: celery -A app.workers.celery_app worker --pool=threads --concurrency=4 --loglevel=info
+    depends_on: *ready
+  beat: # run exactly one of these
+    <<: *backend
+    command: celery -A app.workers.celery_app beat --schedule /tmp/beat --loglevel=info
+    depends_on: *ready
+  web:
+    build: ./frontend
+    ports: ["8080:80"]
+    depends_on: [api]
+volumes: { db: {}, redis: {}, photos: {} }

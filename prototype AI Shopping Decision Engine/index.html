@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Shopping Decision Engine</title>
+<meta name="claude:search" content="A clickable prototype of an AI shopping decision engine for fashion. Type a shopping request in plain English, answer one clarifying question, watch the search and extraction stages, then see ranked product cards with personal match, quality evidence, value, confidence and sources. Includes compare, find cheaper, better or similar, a virtual try-on flow with consent, a preferences page, an analytics dashboard and an architecture overview.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1014);--ink:light-dark(#14161b,#eceef2);--mut:light-dark(#555c6b,#a6acb8);
+--line:light-dark(#e1e4ea,#2a2e37);--card:light-dark(#ffffff,#161920);--tile:light-dark(#f1f3f7,#1d212a);
+--pri:light-dark(#2340f0,#8f9cff);--on-pri:light-dark(#ffffff,#0b0d18);--soft:light-dark(#eef1ff,#1b2040);
+--hero:light-dark(#2340f0,#18226a);--acc:light-dark(#d4401a,#ff8d6b);
+--ok:light-dark(#0a7a50,#5ad8a2);--warn:light-dark(#9a5000,#ffbb6e);--bad:light-dark(#b8242b,#ff8a8a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:Manrope,Inter,system-ui,sans-serif;margin:0;line-height:1.15}
+h1{font-size:clamp(32px,5vw,50px);font-weight:800;line-height:1.05;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.2vw,34px);font-weight:800;letter-spacing:-.01em}
+h3{font-size:17px;font-weight:700;line-height:1.3}
+h4{font-size:14px;font-weight:700}
+p{margin:0}
+a{color:var(--pri)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+img,svg{max-width:100%}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(16px,4vw)}
+.band{padding-block:clamp(24px,4vw,48px)}
+.mut{color:var(--mut)}.sm{font-size:14px}
+.proto{background:var(--ink);color:var(--bg);font-size:13px;padding:7px 16px;text-align:center}
+header.top{position:sticky;top:0;z-index:30;background:var(--bg);border-bottom:1px solid var(--line)}
+header .in{display:flex;align-items:center;gap:12px 20px;min-height:64px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font:800 18px/1.1 Manrope,sans-serif;flex:none}
+.brand small{display:block;font:600 12px Inter,sans-serif;color:var(--mut)}
+nav{display:flex;gap:2px;overflow-x:auto;margin-left:auto;max-width:100%}
+nav a{flex:none;padding:0 12px;border-radius:10px;text-decoration:none;color:var(--mut);font-weight:600;font-size:15px;min-height:44px;display:flex;align-items:center;gap:6px}
+nav a:hover{color:var(--ink)}
+nav a[aria-current=page]{color:var(--ink);background:var(--tile)}
+.cnt{background:var(--acc);color:#fff;border-radius:999px;font-size:12px;padding:0 7px;line-height:20px}
+.view{display:none}.view.on{display:block}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:15px;text-decoration:none;color:var(--ink)}
+.btn:hover{border-color:var(--mut)}
+.btn.pri{background:var(--pri);color:var(--on-pri);border-color:transparent}
+.btn.dark{background:#14161b;color:#fff;border-color:transparent}
+.btn.link{border:0;background:none;color:var(--pri);padding:0 6px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.fld label,.lbl{display:block;font-size:13px;font-weight:600;margin-bottom:5px}
+.fld input,.fld select,.inp{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);font-size:16px}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--tile);font-size:14px;line-height:1.3}
+.chip b{font-weight:600}
+.chip em{font-style:normal;color:var(--mut);font-size:12.5px}
+/* hero */
+.hero{background:var(--hero);color:#fff;padding-block:clamp(32px,6vw,76px)}
+.hero .g{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr);gap:clamp(24px,4vw,56px);align-items:start}
+@media(max-width:900px){.hero .g{grid-template-columns:minmax(0,1fr)}.demo{display:none}}
+.hero .lead{font-size:18px;opacity:.94;max-width:58ch;margin:14px 0 26px}
+.sbox{background:#fff;color:#14161b;border-radius:18px;padding:10px;display:flex;gap:10px;align-items:flex-end;box-shadow:0 18px 40px rgba(0,0,20,.28)}
+.sbox:focus-within{outline:3px solid rgba(255,255,255,.75);outline-offset:3px}
+.sbox textarea{flex:1;border:0;resize:none;min-height:60px;padding:10px 12px;font-size:17px;background:transparent;color:#14161b;outline:none}
+.sbox .btn{min-height:52px;padding:0 22px}
+.ex{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.ex button{border:0;border-radius:999px;background:rgba(255,255,255,.15);color:#fff;padding:0 14px;min-height:40px;font-size:14px;text-align:left}
+.ex button:hover{background:rgba(255,255,255,.26)}
+.hero details{margin-top:16px}
+.hero summary{cursor:pointer;font-weight:600;min-height:44px;display:inline-flex;align-items:center}
+.hero .fgrid{background:rgba(0,0,0,.18);padding:16px;border-radius:14px;margin-top:6px}
+.hero .fld input,.hero .fld select{background:#fff;color:#14161b;border-color:transparent}
+.panel{background:var(--card);color:var(--ink);border-radius:18px;padding:clamp(16px,2.5vw,24px);margin-top:18px;box-shadow:0 18px 40px rgba(0,0,20,.22)}
+.panel h3{margin-bottom:10px}
+.q{background:var(--soft);border-radius:14px;padding:16px;margin-top:16px}
+.q p.big{font:700 18px/1.3 Manrope,sans-serif}
+.q .opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+pre{background:var(--tile);border-radius:10px;padding:12px;font-size:13px;overflow-x:auto;margin:8px 0 0}
+details summary{cursor:pointer}
+.demo{background:#fff;color:#14161b;border-radius:18px;overflow:hidden;box-shadow:0 18px 40px rgba(0,0,20,.3)}
+.demo .dp{padding:14px 16px 16px}
+.demo svg{display:block;width:100%}
+.demo .tag{font-size:12px;color:#555c6b}
+/* trust row */
+.trust{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:24px}
+.trust div{border-top:3px solid var(--ink);padding-top:12px}
+.trust h3{margin-bottom:4px}
+.covl{margin-top:28px;padding:14px 16px;background:var(--tile);border-radius:12px;font-size:15px}
+/* progress */
+.stages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:22px 0}
+@media(max-width:600px){.stages{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stg{border-radius:12px;background:var(--tile);padding:12px 14px;font-weight:600;display:flex;align-items:center;gap:10px}
+.stg i{width:14px;height:14px;border-radius:50%;border:2px solid var(--mut);flex:none}
+.stg.run{background:var(--soft)}.stg.run i{border-color:var(--pri);border-top-color:transparent;animation:spin .8s linear infinite}
+.stg.done i{background:var(--ok);border-color:var(--ok)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.plog{list-style:none;margin:0;padding:14px;background:var(--tile);border-radius:14px;font:13.5px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;max-height:52vh;overflow:auto}
+.plog li{padding:2px 0;overflow-wrap:anywhere}
+.plog li.warn{color:var(--warn)}.plog li.ok{color:var(--ok)}.plog li.h{color:var(--ink);font-weight:700;margin-top:6px}
+/* results */
+.rhead{border-bottom:1px solid var(--line);padding-bottom:20px}
+.rtop{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-end;margin-bottom:14px}
+.ract{display:flex;gap:8px;flex-wrap:wrap}
+.tools{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;margin-top:16px}
+.seg{position:relative;display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label{min-height:38px;display:flex;align-items:center;padding:0 12px;border-radius:9px;font-size:14px;font-weight:600;color:var(--mut);cursor:pointer}
+.seg input:checked+label{background:var(--ink);color:var(--bg)}
+.seg input:focus-visible+label{outline:3px solid var(--pri)}
+.wts{border:1px solid var(--line);border-radius:12px;padding:0 12px}
+.wts summary{min-height:44px;display:flex;align-items:center;font-weight:600;font-size:14px}
+.wts .wr{display:grid;grid-template-columns:8em minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:14px;margin-bottom:8px}
+.wts input[type=range]{width:100%;accent-color:var(--pri)}
+.rf{display:flex;gap:8px;flex:1 1 300px}
+.rf input{flex:1}
+.cov{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px 28px;padding:18px 0;border-bottom:1px solid var(--line);margin-bottom:22px}
+.cov h4{margin-bottom:2px}
+.cov .lv{font:800 20px Manrope,sans-serif}
+.lv.High{color:var(--ok)}.lv.Medium{color:var(--warn)}.lv.Low{color:var(--bad)}
+.refb{background:var(--soft);border-radius:16px;padding:18px;margin-bottom:26px}
+.refb .rt{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+.card.spon{border-style:dashed}
+.pic{position:relative;background:var(--tile)}
+.pic svg{display:block;width:100%;height:auto}
+.badges{position:absolute;left:12px;top:12px;display:flex;flex-wrap:wrap;gap:6px;right:70px}
+.lab{font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--ink);color:var(--bg)}
+.lab.bm{background:var(--pri);color:var(--on-pri)}.lab.bv{background:var(--acc);color:#fff}.lab.bb{background:var(--card);color:var(--ink);border:1px solid var(--line)}.lab.al{background:var(--card);color:var(--mut);border:1px solid var(--line)}.lab.sp{background:#fff3c4;color:#5a4300}
+.rank{position:absolute;right:12px;top:12px;background:var(--card);border-radius:12px;padding:4px 10px;text-align:center;font:800 18px/1.1 Manrope,sans-serif}
+.rank small{display:block;font:600 11px Inter,sans-serif;color:var(--mut)}
+.cb{padding:16px 18px 18px;display:flex;flex-direction:column;gap:10px;flex:1}
+.ret{font-size:13.5px;color:var(--mut)}
+.ret b{color:var(--ink);font-weight:600}
+.price{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.price b{font:800 21px Manrope,sans-serif}
+.av{font-size:13.5px;display:flex;gap:6px;align-items:flex-start}
+.av::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ok);margin-top:6px;flex:none}
+.av.unk::before{background:var(--warn)}.av.no::before{background:var(--bad)}
+.scores{display:grid;gap:7px;padding:10px 0;border-block:1px solid var(--line)}
+.sr{display:grid;grid-template-columns:10.5em minmax(0,1fr) 2.2em;gap:8px;align-items:center;font-size:13.5px}
+.sr b{text-align:right;font-weight:700}
+.sr .nei{grid-column:2/4;font-size:12.5px;color:var(--warn);font-weight:600}
+.bar{height:8px;background:var(--tile);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--pri);border-radius:99px}
+.conf{font-size:13.5px}
+.conf b.High{color:var(--ok)}.conf b.Medium{color:var(--warn)}.conf b.Low{color:var(--bad)}
+.why{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;font-size:14px}
+.why ul{margin:4px 0 0;padding-left:18px}
+.why li{margin:2px 0}
+.why .n li::marker{color:var(--acc)}
+.trd{font-size:13.5px;background:var(--tile);border-radius:10px;padding:8px 10px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:6px}
+.acts .btn{flex:1 1 auto;padding:0 12px;font-size:14px}
+.chk{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;font-size:14px;font-weight:600;cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:var(--pri)}
+.refs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13.5px;color:var(--mut)}
+.refs .btn{min-height:40px;font-size:13.5px;padding:0 10px}
+.exd{margin-top:28px;border-top:1px solid var(--line);padding-top:16px}
+.exd summary{font-weight:600;min-height:44px;display:flex;align-items:center}
+.exd li{margin:4px 0}
+.empty{max-width:720px;padding:36px 0}
+.empty ul{padding-left:20px}
+.empty .ract{margin-top:18px}
+/* compare */
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left;font-size:14px}
+thead th{font-size:13px;color:var(--mut);font-weight:600}
+.ctab{min-width:720px}
+.ctab th.name{width:150px;background:var(--bg);position:sticky;left:0;z-index:1;font-weight:600;color:var(--ink)}
+.ctab td{min-width:170px}
+.nf{color:var(--mut);font-style:italic}
+.best{color:var(--acc);font-weight:700}
+.ctab svg{width:150px;border-radius:10px;display:block}
+/* bottom bar */
+.cbar{position:fixed;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:40;background:var(--ink);color:var(--bg);border-radius:16px;padding:8px 8px 8px 18px;display:none;align-items:center;gap:12px;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:calc(100vw - 24px)}
+.cbar.on{display:flex}
+.cbar .btn{background:var(--bg);color:var(--ink);border:0}
+.cbar .btn.link{background:none;color:var(--bg)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);top:84px;z-index:60;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;display:none;max-width:calc(100vw - 24px)}
+.toast.on{display:block}
+/* dialogs */
+dialog{border:0;border-radius:18px;padding:0;width:min(780px,calc(100vw - 24px));max-height:calc(100vh - 32px);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(5,8,20,.55)}
+.dh{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);z-index:2}
+.db{padding:18px}
+.db h4{margin:18px 0 6px}
+.db table{min-width:620px}
+.db .two table{min-width:0}
+.db .two{gap:16px}
+.src{font-size:12.5px;background:var(--tile);border-radius:6px;padding:2px 7px;white-space:nowrap}
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.steps span{font-size:13px;padding:4px 10px;border-radius:999px;background:var(--tile);color:var(--mut)}
+.steps span.on{background:var(--ink);color:var(--bg)}
+.vtog{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(max-width:560px){.vtog{grid-template-columns:minmax(0,1fr)}}
+.vbox{position:relative;border-radius:14px;overflow:hidden;background:var(--tile);aspect-ratio:3/4}
+.vbox img{width:100%;height:100%;object-fit:cover;display:block}
+.vbox .ov{position:absolute;opacity:.93}
+.vbox .ov svg{width:100%;display:block}
+.vlab{position:absolute;left:8px;right:8px;bottom:8px;background:rgba(10,12,20,.78);color:#fff;font-size:12.5px;padding:6px 9px;border-radius:8px}
+.note{font-size:13.5px;background:var(--tile);border-radius:10px;padding:10px 12px}
+.err{color:var(--bad);font-weight:600;font-size:14px}
+.okc{display:flex;gap:10px;align-items:flex-start;margin-top:12px;font-size:15px}
+.okc input{width:20px;height:20px;margin-top:2px;accent-color:var(--pri);flex:none}
+/* profile / insights / how */
+.cols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:clamp(20px,4vw,48px)}
+@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+.sect{margin-top:28px}
+.sect>h3{margin-bottom:12px}
+.boxes{display:flex;flex-wrap:wrap;gap:8px}
+.boxes label{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;font-size:14px;cursor:pointer}
+.boxes input{accent-color:var(--pri);width:18px;height:18px}
+.inf{list-style:none;padding:0;margin:0}
+.inf li{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.inf li .ract .btn{min-height:40px;font-size:13.5px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:18px 0 24px;overflow-x:auto}
+.tabs button{flex:none;border:0;background:none;padding:0 14px;min-height:46px;font-weight:600;color:var(--mut);border-bottom:3px solid transparent}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--pri)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));border-top:1px solid var(--line)}
+.kpis div{padding:16px 16px 16px 0;border-bottom:1px solid var(--line)}
+.kpis b{display:block;font:800 30px/1.1 Manrope,sans-serif}
+.kpis span{font-size:13.5px;color:var(--mut)}
+.kpis b.a{color:var(--acc)}
+.hb{display:grid;grid-template-columns:11em minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:14px;margin:8px 0}
+.hb .bar{height:14px}
+.hb b{text-align:right}
+.flow{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;counter-reset:f}
+.flow li{border-radius:14px;padding:14px 16px;background:var(--tile);position:relative}
+.flow li b{display:block;font:700 16px Manrope,sans-serif}
+.flow li span{font-size:13.5px;color:var(--mut)}
+.flow li em{display:inline-block;margin-bottom:6px;font-style:normal;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px}
+.flow li.ai em{background:var(--acc);color:#fff}.flow li.code em{background:var(--ink);color:var(--bg)}.flow li.ext em{background:var(--card);border:1px solid var(--line)}.flow li.ui em{background:var(--pri);color:var(--on-pri)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:28px}
+.pri3{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.pri3 div{padding:16px;border-radius:14px;background:var(--soft)}
+.pri3 b{font:800 28px Manrope,sans-serif;color:var(--pri)}
+footer{border-top:1px solid var(--line);margin-top:48px;padding:22px 0 90px;font-size:13.5px;color:var(--mut)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.sr{grid-template-columns:9em minmax(0,1fr) 2.2em}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="proto">Clickable prototype for client review. Retailers and products are fictional samples; there is no live web search. Parsing, filters, scoring, labels and evidence rules really run in this page.</div>
+<header class="top"><div class="wrap in">
+  <a class="brand" href="#search" aria-label="AI Shopping Decision Engine, home">
+    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="var(--pri)"/><path d="M9 13h16l-2 12H11z" fill="none" stroke="var(--on-pri)" stroke-width="2.4" stroke-linejoin="round"/><path d="M13 13c0-4 8-4 8 0" fill="none" stroke="var(--on-pri)" stroke-width="2.4"/><path d="M13.5 19.5l2.5 2.5 4.5-5" fill="none" stroke="var(--on-pri)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span>Decision Engine<small>AI shopping, fashion MVP</small></span>
+  </a>
+  <nav aria-label="Main">
+    <a href="#search" data-nav="search">Search</a>
+    <a href="#results" data-nav="results">Results</a>
+    <a href="#compare" data-nav="compare">Compare <span class="cnt" id="ncmp" hidden>0</span></a>
+    <a href="#profile" data-nav="profile">Profile</a>
+    <a href="#insights" data-nav="insights">Insights</a>
+    <a href="#how" data-nav="how">How it works</a>
+  </nav>
+</div></header>
+
+<main>
+<!-- SEARCH -->
+<section id="v-search" class="view">
+  <div class="hero"><div class="wrap g">
+    <div>
+      <h1>What are you shopping for?</h1>
+      <p class="lead">Describe what you need in plain words. We search retailer sites, check each product page, and rank what we find by your needs, the quality evidence and the value.</p>
+      <form id="sf" autocomplete="off">
+        <label for="q" class="lbl" style="position:absolute;left:-9999px">Shopping request</label>
+        <div class="sbox">
+          <textarea id="q" rows="2" placeholder="e.g. Navy blue formal shoes for a wedding in Lahore, under 25,000 PKR"></textarea>
+          <button class="btn dark" type="submit">Search</button>
+        </div>
+        <details>
+          <summary>Filters (optional)</summary>
+          <div class="fgrid">
+            <div class="fld"><label for="f-cat">Category</label><select id="f-cat"><option value="">From my text</option></select></div>
+            <div class="fld"><label for="f-min">Budget min</label><input id="f-min" type="number" inputmode="numeric" min="0" placeholder="Any"></div>
+            <div class="fld"><label for="f-max">Budget max</label><input id="f-max" type="number" inputmode="numeric" min="0" placeholder="Any"></div>
+            <div class="fld"><label for="f-country">Country</label><select id="f-country"><option value="">Detect</option><option value="PK">Pakistan (PKR)</option><option value="AE">UAE (AED)</option></select></div>
+            <div class="fld"><label for="f-size">Size</label><input id="f-size" placeholder="e.g. 42 or M"></div>
+            <div class="fld"><label for="f-color">Color</label><select id="f-color"><option value="">From my text</option></select></div>
+            <div class="fld"><label for="f-occ">Occasion</label><select id="f-occ"><option value="">From my text</option></select></div>
+            <div class="fld"><label for="f-prio">Priority</label><select id="f-prio"><option value="balanced">Balanced</option><option value="quality">Best quality</option><option value="value">Best value</option><option value="match">Closest match</option></select></div>
+          </div>
+        </details>
+      </form>
+      <div class="ex" id="ex" aria-label="Example requests"></div>
+      <div id="clar"></div>
+    </div>
+    <aside class="demo" aria-label="Example of a result card">
+      <div id="demo"></div>
+    </aside>
+  </div></div>
+  <div class="wrap band">
+    <div class="trust">
+      <div><h3>Every fact has a source</h3><p class="mut">Price, stock, material and ratings link back to the retailer page they came from, with the time we checked.</p></div>
+      <div><h3>Missing stays unknown</h3><p class="mut">If a page doesn't state the material or stock, we say "Not found". The AI never fills gaps with guesses.</p></div>
+      <div><h3>Ranked by rules, then explained</h3><p class="mut">Personal match, quality evidence and value are scored by code. Each card says why it fits and why it might not.</p></div>
+      <div><h3>You buy on the retailer's site</h3><p class="mut">We don't hold stock or take payment. Sponsored items are labelled and never change the organic ranking.</p></div>
+    </div>
+    <p class="covl"><b>Coverage in this prototype:</b> Pakistan (7 sample retailers) and UAE (2 sample retailers). Categories: formal shoes, sneakers, kurta and shalwar kameez, women's suits, bags, watches.</p>
+  </div>
+</section>
+
+<!-- PROGRESS -->
+<section id="v-progress" class="view"><div class="wrap band">
+  <p class="mut sm" id="p-job"></p>
+  <h2 id="p-title">Searching</h2>
+  <div class="stages" id="stages"></div>
+  <ol class="plog" id="plog" aria-live="polite"></ol>
+</div></section>
+
+<!-- RESULTS -->
+<section id="v-results" class="view">
+  <div class="wrap band rhead">
+    <div class="rtop">
+      <div><p class="mut sm">Results for</p><h2 id="r-title">No search yet</h2></div>
+      <div class="ract"><button class="btn" type="button" data-act="edit">Edit what we understood</button><a class="btn" href="#search">New search</a></div>
+    </div>
+    <div class="chips" id="r-chips"></div>
+    <div id="res-edit"></div>
+    <div class="tools" id="r-tools">
+      <div><span class="lbl">Priority</span><div class="seg" id="prio"></div></div>
+      <div class="fld" style="width:150px"><label for="disp">Show prices in</label><select id="disp"><option>PKR</option><option>AED</option><option>USD</option></select></div>
+      <details class="wts"><summary>Ranking weights</summary><div id="wts"></div><p class="mut sm" style="margin:0 0 10px">Changes re-rank instantly. Sponsored placement never touches these scores.</p></details>
+      <form class="rf" id="rf"><div style="flex:1"><label for="rfq" class="lbl">Refine in your words</label><input id="rfq" class="inp" placeholder="e.g. something cheaper, better quality, similar"></div><button class="btn" type="submit" style="align-self:flex-end">Refine</button></form>
+    </div>
+  </div>
+  <div class="wrap">
+    <div id="r-cov"></div>
+    <div id="r-ref"></div>
+    <div id="r-grid" class="grid"></div>
+    <div id="r-ex"></div>
+  </div>
+</section>
+
+<!-- COMPARE -->
+<section id="v-compare" class="view"><div class="wrap band">
+  <h2>Compare</h2>
+  <p class="mut" style="margin:6px 0 20px">Two to five products side by side. Anything we couldn't find on the retailer page says "Not found". The strongest value in each scored row is marked.</p>
+  <div id="cmp"></div>
+</div></section>
+
+<!-- PROFILE -->
+<section id="v-profile" class="view"><div class="wrap band">
+  <h2>Profile and preferences</h2>
+  <p class="mut" style="margin:6px 0 0">Everything here is optional. We never turn something you didn't tell us into a hard filter.</p>
+  <div class="cols">
+    <form id="pf" class="sect">
+      <h3>Your preferences</h3>
+      <div class="fgrid">
+        <div class="fld"><label for="pf-country">Country</label><select id="pf-country"><option value="PK">Pakistan</option><option value="AE">UAE</option></select></div>
+        <div class="fld"><label for="pf-shoe">Shoe size (EU)</label><select id="pf-shoe"><option value="">Not set</option><option>39</option><option>40</option><option>41</option><option>42</option><option>43</option><option>44</option><option>45</option></select></div>
+        <div class="fld"><label for="pf-top">Clothing size</label><select id="pf-top"><option value="">Not set</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option></select></div>
+        <div class="fld"><label for="pf-fit">Fit</label><select id="pf-fit"><option value="">Not set</option><option value="slim">Slim</option><option value="regular">Regular</option><option value="relaxed">Relaxed</option></select></div>
+        <div class="fld"><label for="pf-height">Height (cm)</label><input id="pf-height" type="number" inputmode="numeric" placeholder="Optional"></div>
+        <div class="fld"><label for="pf-colors">Favourite colors</label><input id="pf-colors" placeholder="e.g. navy, maroon"></div>
+      </div>
+      <div class="sect"><span class="lbl">Style</span><div class="boxes" id="pf-styles"></div></div>
+      <div class="sect"><span class="lbl">Preferred brands (adds a small match bonus)</span><div class="boxes" id="pf-brands"></div></div>
+      <div class="sect"><button class="btn pri" type="submit">Save preferences</button></div>
+    </form>
+    <div>
+      <div class="sect">
+        <h3>What we inferred</h3>
+        <p class="mut sm" style="margin-bottom:8px">From your last search. Keep it as a preference or forget it.</p>
+        <ul class="inf" id="inf"></ul>
+      </div>
+      <div class="sect">
+        <h3>Photos and privacy</h3>
+        <div class="fld"><label for="pf-ret">Delete try-on photos after</label><select id="pf-ret"><option>1 hour</option><option selected>24 hours</option><option>7 days</option></select></div>
+        <p class="mut sm" style="margin:8px 0 12px">Photos are never saved to your permanent profile. They are kept in private storage behind short-lived signed links and deleted automatically.</p>
+        <p class="note" id="photo-status"></p>
+        <div class="ract" style="margin-top:12px">
+          <button class="btn" type="button" data-act="delphoto">Delete my photo now</button>
+          <button class="btn" type="button" data-act="export">Export my data</button>
+          <button class="btn" type="button" data-act="wipe">Delete all my data</button>
+        </div>
+        <div id="wipe-confirm"></div>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<!-- INSIGHTS -->
+<section id="v-insights" class="view"><div class="wrap band">
+  <h2>Insights</h2>
+  <p class="mut" style="margin-top:6px">The internal dashboard the team uses to see whether the product works: search quality, extraction health, cost and release gates.</p>
+  <div class="tabs" role="tablist" id="itabs">
+    <button role="tab" aria-selected="true" data-tab="an">Analytics</button>
+    <button role="tab" aria-selected="false" data-tab="ev">Quality and release gates</button>
+    <button role="tab" aria-selected="false" data-tab="cf">Configuration</button>
+  </div>
+  <div id="ipane"></div>
+</div></section>
+
+<!-- HOW -->
+<section id="v-how" class="view"><div class="wrap band" id="how"></div></section>
+</main>
+
+<div class="wrap"><footer>Prototype v0.1 · Built from the Developer Build Specification v1.0 (30 Dec 2026) · All retailers, products, prices and dashboard figures are fictional samples for demonstration.</footer></div>
+
+<div class="cbar" id="cbar" role="region" aria-label="Compare selection"><span id="cbar-t"></span><a class="btn" href="#compare">Compare</a><button class="btn link" type="button" data-act="cmpclear">Clear</button></div>
+<div class="toast" id="toast" role="status"></div>
+
+<dialog id="dlg"><div class="dh"><h3 id="dlg-t"></h3><button class="btn" type="button" data-act="close" aria-label="Close">Close</button></div><div class="db" id="dlg-b"></div></dialog>
+
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const cap=s=>s?s[0].toUpperCase()+s.slice(1):'';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const store={get(k,d){try{const v=localStorage.getItem('ade_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('ade_'+k,JSON.stringify(v))}catch(e){}},clear(){try{Object.keys(localStorage).filter(k=>k.startsWith('ade_')).forEach(k=>localStorage.removeItem(k))}catch(e){}}};
+
+/* ---------- reference data (fictional samples) ---------- */
+const FX={PKR:1,AED:76,USD:280};
+const CTY={PK:{n:'Pakistan',cur:'PKR'},AE:{n:'UAE',cur:'AED'}};
+const RET={
+ qad:{n:'Qadam Footwear',d:'qadamfootwear.example',cty:'PK'},
+ llh:{n:'Lahore Leather House',d:'lahoreleather.example',cty:'PK'},
+ rang:{n:'Rang Bazaar',d:'rangbazaar.example',cty:'PK'},
+ sit:{n:'Sitara Couture',d:'sitaracouture.example',cty:'PK'},
+ urb:{n:'UrbanStep',d:'urbanstep.example',cty:'PK'},
+ kbc:{n:'Karachi Bag Co.',d:'karachibags.example',cty:'PK'},
+ meh:{n:'Mehfil Menswear',d:'mehfilmenswear.example',cty:'PK'},
+ dsm:{n:'Desert Mall Online',d:'desertmall.example',cty:'AE'},
+ gfs:{n:'Gulf Style',d:'gulfstyle.example',cty:'AE'}};
+const CATL={shoes:'Formal shoes',sneakers:'Sneakers',kurta:'Kurta & shalwar kameez',women:"Women's suits",bag:'Bags',watch:'Watches'};
+const CATN={shoes:'formal shoes',sneakers:'sneakers',kurta:'kurta',women:'lawn suit',bag:'bag',watch:'watch'};
+const SYN={shoes:['oxford dress shoes'],sneakers:['trainers'],kurta:['shalwar kameez'],women:['3 piece unstitched suit'],bag:['handbag'],watch:['analog wrist watch']};
+const OCCL={wedding:'weddings',eid:'Eid',office:'office',party:'parties',casual:'everyday wear',sport:'sport',winter:'winter'};
+const FAML={navy:'navy blue',black:'black',white:'white',offwhite:'off-white',tan:'tan',brown:'brown',maroon:'maroon',pink:'pink',green:'green',grey:'grey',silver:'silver',gold:'gold',mustard:'mustard',blue:'blue'};
+const REL={navy:['blue'],blue:['navy'],white:['offwhite'],offwhite:['white'],tan:['brown'],brown:['tan'],silver:['grey'],grey:['silver'],gold:['mustard'],mustard:['gold']};
+const HEX={navy:'#22315f',black:'#1d1e22',white:'#efefeb',offwhite:'#e8e0cb',tan:'#b27a45',brown:'#6e4527',maroon:'#7b2131',pink:'#e58bb2',green:'#14775a',grey:'#8b909a',silver:'#c3c7ce',gold:'#c8a24a',mustard:'#c99a1f',blue:'#86bfe6'};
+const MQ={fullgrain:.95,leather:.88,suede:.78,velvet:.6,pu:.4,synthetic:.45,knit:.7,canvas:.6,cotton:.76,silk:.84,linen:.78,washwear:.62,lawn:.72,chiffon:.7,khaddar:.66,steel:.86,leatherstrap:.7};
+const SRC={jsonld:['JSON-LD Product/Offer',.97],og:['Open Graph meta',.9],dom:['Visible page content',.85],provider:['Extraction provider',.8],llm:['LLM text extraction',.5]};
+const FL={t:'title',p:'price',av:'availability',mat:'material',col:'color',sz:'sizes',rv:'rating'};
+const SIZED=['shoes','sneakers','kurta'];
+const S6=['39','40','41','42','43','44','45'];
+const pr=(o)=>Object.assign({sz:null,rv:null,rs:5,rc:null,av:'in_stock',ago:20,occ:[],sty:[],pos:[],neg:[],care:false,ev:{},mat:null,mk:null},o);
+const P=[
+pr({id:'p01',t:'Oxford cap-toe leather shoes',b:'Qadam',cat:'shoes',r:'qad',p:18500,c:'PKR',col:'navy blue',fam:'navy',mat:'Genuine leather upper, rubber sole',mk:'leather',sz:['40','41','42','43','44','45'],rv:4.6,rc:212,ago:14,occ:['wedding','office'],sty:['formal','classic'],pos:['Comfortable through long events (38 reviews mention this)','Polish holds well after months of wear'],neg:['Runs half a size small (14 reviews)'],care:true}),
+pr({id:'p02',t:'Classic navy derby',b:'LLH Atelier',cat:'shoes',r:'llh',p:22900,c:'PKR',col:'navy',fam:'navy',mat:'Full-grain leather, hand-stitched leather sole',mk:'fullgrain',sz:['39','40','41','42','43','44'],rv:4.8,rc:64,ago:32,occ:['wedding','party'],sty:['formal','classic'],pos:['Hand-stitched sole praised in reviews','Leather softens with wear'],neg:['Stiff for the first week (6 reviews)'],care:true}),
+pr({id:'p03',t:'Monk strap formal shoes',b:'Rang Basics',cat:'shoes',r:'rang',p:12999,c:'PKR',col:'navy',fam:'navy',mat:'Synthetic (PU) leather',mk:'pu',sz:['40','41','42','43','44'],rv:4.1,rc:390,ago:25,occ:['wedding','party'],sty:['formal'],pos:['Good look for the price'],neg:['Upper peels after a few months (41 reviews)','Sole wears quickly (17 reviews)'],ev:{mat:'llm'}}),
+pr({id:'p04',t:'Velvet loafers, midnight blue',b:'Sitara',cat:'shoes',r:'sit',p:24500,c:'PKR',col:'midnight blue',fam:'navy',mat:'Velvet upper',mk:'velvet',sz:['41','42','43','44'],av:'preorder',ago:50,occ:['wedding'],sty:['formal','traditional']}),
+pr({id:'p05',t:'Brogue oxford, black',b:'Qadam',cat:'shoes',r:'qad',p:16800,c:'PKR',col:'black',fam:'black',mat:'Genuine leather',mk:'leather',sz:S6,rv:4.5,rc:150,ago:14,occ:['office','wedding'],sty:['formal','classic'],pos:['True to size (22 reviews)'],care:true}),
+pr({id:'p06',t:'Premium wholecut oxford',b:'LLH Atelier',cat:'shoes',r:'llh',p:31000,c:'PKR',col:'navy',fam:'navy',mat:'Full-grain calf leather',mk:'fullgrain',sz:['40','41','42','43','44'],rv:4.9,rc:28,ago:32,occ:['wedding'],sty:['formal'],pos:['Excellent finish'],care:true}),
+pr({id:'p07',t:'Formal slip-on',b:'Mehfil',cat:'shoes',r:'meh',p:9500,c:'PKR',col:'navy',fam:'navy',av:'unknown',ago:95,occ:['office'],sty:['formal'],ev:{t:'og',p:'dom',col:'llm'}}),
+pr({id:'p08',t:'Chelsea boots, tan suede',b:'Rang Basics',cat:'shoes',r:'rang',p:14500,c:'PKR',col:'tan',fam:'tan',mat:'Suede',mk:'suede',sz:S6,rv:4.2,rc:88,ago:25,occ:['casual','party'],sty:['casual']}),
+pr({id:'p32',t:'Navy suede loafers',b:'Qadam',cat:'shoes',r:'qad',p:15900,c:'PKR',col:'navy',fam:'navy',mat:'Suede',mk:'suede',sz:['41','42','43'],rv:4.4,rc:57,av:'out_of_stock',ago:14,occ:['wedding','party'],sty:['formal']}),
+pr({id:'p09',t:'Navy leather oxford',b:'Desert Line',cat:'shoes',r:'dsm',p:289,c:'AED',col:'navy',fam:'navy',mat:'Leather upper',mk:'leather',sz:S6,rv:4.4,rc:88,ago:20,occ:['office','wedding'],sty:['formal'],pos:['Arrives well packed'],care:true}),
+pr({id:'p10',t:'Formal loafer, black',b:'Gulf Style',cat:'shoes',r:'gfs',p:199,c:'AED',col:'black',fam:'black',mat:'Synthetic',mk:'synthetic',sz:['40','41','42','43','44'],rv:4.0,rc:35,ago:41,occ:['office'],sty:['formal']}),
+pr({id:'p11',t:'Signature navy oxford',b:'Qadam',cat:'shoes',r:'qad',p:23000,c:'PKR',col:'navy',fam:'navy',mat:'Genuine leather',mk:'leather',sz:S6,rv:4.3,rc:40,ago:14,occ:['wedding'],sty:['formal'],sp:true}),
+pr({id:'p12',t:'Everyday knit runner',b:'UrbanStep',cat:'sneakers',r:'urb',p:7999,c:'PKR',col:'white',fam:'white',mat:'Knit mesh upper, EVA sole',mk:'knit',sz:S6,rv:4.3,rc:510,ago:18,occ:['sport','casual'],sty:['sporty'],pos:['Lightweight (54 reviews)'],neg:['Gets dirty easily'],care:true}),
+pr({id:'p13',t:'Court classic sneaker',b:'UrbanStep',cat:'sneakers',r:'urb',p:11500,c:'PKR',col:'white with green trim',fam:'white',mat:'Leather upper, rubber cupsole',mk:'leather',sz:S6,rv:4.6,rc:230,ago:18,occ:['casual'],sty:['classic','casual'],pos:['Durable for daily wear'],care:true}),
+pr({id:'p14',t:'Retro trainer',b:'Rang Basics',cat:'sneakers',r:'rang',p:6499,c:'PKR',col:'grey',fam:'grey',mat:'Synthetic',mk:'synthetic',sz:['40','41','42','43','44'],rv:3.9,rc:120,ago:25,occ:['sport','casual'],sty:['sporty'],neg:['Sizing inconsistent (19 reviews)']}),
+pr({id:'p15',t:'Canvas low-top',b:'Rang Basics',cat:'sneakers',r:'rang',p:3999,c:'PKR',col:'navy',fam:'navy',mat:'Canvas',mk:'canvas',sz:['39','40','41','42','43','44'],av:'unknown',ago:120,occ:['casual'],sty:['casual']}),
+pr({id:'p16',t:'Embroidered cotton kurta',b:'Mehfil',cat:'kurta',r:'meh',p:6500,c:'PKR',col:'off-white',fam:'offwhite',mat:'Cotton',mk:'cotton',sz:['S','M','L','XL'],rv:4.5,rc:98,ago:40,occ:['eid','wedding'],sty:['traditional'],pos:['Neat embroidery (12 reviews)'],neg:['Shrinks slightly after the first wash (5 reviews)'],care:true}),
+pr({id:'p17',t:'Wash & wear shalwar kameez',b:'Mehfil',cat:'kurta',r:'meh',p:5200,c:'PKR',col:'navy blue',fam:'navy',mat:'Wash & wear (poly-viscose)',mk:'washwear',sz:['S','M','L','XL','XXL'],rv:4.2,rc:310,ago:40,occ:['eid','office'],sty:['traditional','classic'],pos:['Stays wrinkle-free'],neg:['Warm in summer (9 reviews)'],care:true}),
+pr({id:'p18',t:'Silk blend kurta, maroon',b:'Sitara',cat:'kurta',r:'sit',p:12800,c:'PKR',col:'maroon',fam:'maroon',mat:'Silk blend',mk:'silk',sz:['M','L','XL'],rv:4.7,rc:45,ago:50,occ:['wedding','eid'],sty:['traditional'],pos:['Rich color, as pictured'],care:true}),
+pr({id:'p19',t:'Linen kurta',b:'Rang Basics',cat:'kurta',r:'rang',p:4900,c:'PKR',col:'sky blue',fam:'blue',mat:'Linen',mk:'linen',sz:['S','M','L'],ago:25,occ:['casual','eid'],sty:['casual','traditional'],ev:{mat:'llm'}}),
+pr({id:'p20',t:'3-piece printed lawn suit (unstitched)',b:'Sitara',cat:'women',r:'sit',p:8950,c:'PKR',col:'pink print',fam:'pink',mat:'Lawn cotton',mk:'lawn',rv:4.6,rc:402,ago:50,occ:['eid','casual'],sty:['traditional'],pos:['Color stays after washing (31 reviews)'],neg:['Dupatta thinner than expected'],care:true}),
+pr({id:'p21',t:'Embroidered chiffon formal',b:'Sitara',cat:'women',r:'sit',p:19500,c:'PKR',col:'emerald',fam:'green',mat:'Chiffon',mk:'chiffon',sz:['S','M','L'],rv:4.8,rc:77,ago:50,occ:['wedding','party'],sty:['formal','traditional'],pos:['Embroidery matches the photos'],care:true}),
+pr({id:'p22',t:'Khaddar 2-piece',b:'Rang Basics',cat:'women',r:'rang',p:5600,c:'PKR',col:'mustard',fam:'mustard',mat:'Khaddar',mk:'khaddar',sz:['S','M','L'],rv:4.0,rc:150,ago:25,occ:['winter','casual'],sty:['casual'],neg:['Color fades a little (8 reviews)']}),
+pr({id:'p23',t:'Navy embroidered lawn 3-piece',b:'Rang Basics',cat:'women',r:'rang',p:7450,c:'PKR',col:'navy',fam:'navy',mat:'Lawn',mk:'lawn',rv:4.3,rc:205,ago:25,occ:['eid','casual'],sty:['traditional']}),
+pr({id:'p24',t:'Leather tote, tan',b:'KBC',cat:'bag',r:'kbc',p:14900,c:'PKR',col:'tan',fam:'tan',mat:'Genuine leather',mk:'leather',rv:4.5,rc:130,ago:22,occ:['office','casual'],sty:['classic','minimal'],pos:['Holds its shape well'],care:true}),
+pr({id:'p25',t:'Structured clutch, gold',b:'Sitara',cat:'bag',sub:'clutch',r:'sit',p:6800,c:'PKR',col:'gold',fam:'gold',mat:'Synthetic',mk:'synthetic',rv:4.2,rc:60,ago:50,occ:['wedding','party'],sty:['formal'],pos:['Looks premium'],neg:['Chain strap tarnishes (4 reviews)']}),
+pr({id:'p26',t:'Laptop messenger',b:'KBC',cat:'bag',r:'kbc',p:9999,c:'PKR',col:'black',fam:'black',mat:'Canvas with leather trims',mk:'canvas',rv:4.4,rc:210,ago:22,occ:['office'],sty:['classic','minimal'],pos:['Fits a 15-inch laptop'],care:true}),
+pr({id:'p33',t:'Leather laptop bag',b:'LLH Atelier',cat:'bag',r:'llh',p:11800,c:'PKR',col:'brown',fam:'brown',mat:'Genuine leather',mk:'leather',rv:4.7,rc:39,ago:32,occ:['office'],sty:['classic'],pos:['Thick, even stitching'],neg:['Heavy when full (3 reviews)'],care:true}),
+pr({id:'p27',t:'Mini crossbody',b:'Rang Basics',cat:'bag',r:'rang',p:3499,c:'PKR',col:'navy',fam:'navy',mat:'PU',mk:'pu',rv:3.8,rc:95,ago:25,occ:['casual'],sty:['casual'],neg:['Strap stitching loosens (11 reviews)']}),
+pr({id:'p28',t:'Leather crossbody',b:'Gulf Style',cat:'bag',r:'gfs',p:349,c:'AED',col:'black',fam:'black',mat:'Leather',mk:'leather',rv:4.6,rc:51,ago:41,occ:['casual','office'],sty:['minimal'],care:true}),
+pr({id:'p29',t:'Minimal steel watch',b:'Rang Basics',cat:'watch',r:'rang',p:11999,c:'PKR',col:'silver',fam:'silver',mat:'Stainless steel case and mesh strap',mk:'steel',rv:4.4,rc:180,ago:25,occ:['office','party'],sty:['minimal'],pos:['Keeps accurate time']}),
+pr({id:'p30',t:'Classic leather strap watch',b:'Mehfil',cat:'watch',r:'meh',p:8500,c:'PKR',col:'brown',fam:'brown',mat:'Leather strap, alloy case',mk:'leatherstrap',rv:4.1,rc:75,ago:40,occ:['office','casual'],sty:['classic'],neg:['Strap wears at the buckle hole']}),
+pr({id:'p31',t:'Chronograph, navy dial',b:'LLH Atelier',cat:'watch',r:'llh',p:17500,c:'PKR',col:'navy',fam:'navy',mat:'Stainless steel',mk:'steel',rv:4.5,rc:66,ago:32,occ:['office','party'],sty:['classic'],care:true})];
+const byId=id=>P.find(p=>p.id===id);
+const BRANDS=[...new Set(P.map(p=>p.b))];
+const STYLES=['formal','classic','casual','traditional','minimal','sporty'];
+const PRESET={balanced:{m:40,q:35,v:25},quality:{m:25,q:55,v:20},value:{m:25,q:30,v:45},match:{m:60,q:25,v:15}};
+const PRIOL={balanced:'Balanced',quality:'Best quality',value:'Best value',match:'Closest match'};
+
+/* ---------- state ---------- */
+const st={q:'',it:null,res:null,ref:null,w:{...PRESET.balanced},prio:'balanced',disp:'PKR',cmp:[],at:Date.now(),job:'',ev:[],route:'search',
+ prof:store.get('prof',{country:'PK',shoe:'',top:'',fit:'',height:'',colors:'',styles:[],brands:[],ret:'24 hours'}),
+ cfg:store.get('cfg',{vto:3,stale:90}),
+ vto:{photo:null,id:null,consent:false,exp:0},tab:'an'};
+
+/* ---------- helpers ---------- */
+const toPKR=(a,c)=>a*(FX[c]||1);
+const conv=(a,f,t)=>toPKR(a,f)/FX[t];
+const fmt=(a,c,dig)=>`${c} ${Number(a).toLocaleString('en-US',{maximumFractionDigits:dig??(c==='PKR'?0:2)})}`;
+const money=(a,c)=>fmt(a,c);
+const disp=pk=>fmt(pk/FX[st.disp],st.disp,0);
+const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const url=p=>`https://${RET[p.r].d}/products/${slug(p.t)}`;
+const tm=ms=>new Date(ms).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+const ago=m=>m<60?`${m} min ago`:`${Math.round(m/60)} h ago`;
+const checked=p=>st.at-p.ago*60000;
+const stale=p=>p.ago>st.cfg.stale;
+const today=()=>new Date().toLocaleDateString('en-CA');
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2600)}
+function track(name,payload){st.ev.unshift({ts:new Date().toISOString(),name,payload:payload||{}});if(st.ev.length>200)st.ev.length=200}
+
+/* ---------- illustrations ---------- */
+function art(p,bare){
+ const c=HEX[p.fam]||'#888',dk='rgba(0,0,0,.2)',lt='rgba(255,255,255,.32)';
+ const light=['white','offwhite','silver','gold','mustard','blue','pink'].includes(p.fam);
+ const emb=light?'rgba(110,70,20,.5)':'rgba(255,255,255,.5)';
+ const id='pt'+p.id+(bare?'b':'');let s='';
+ if(p.cat==='shoes')s=`<ellipse cx="100" cy="129" rx="80" ry="6" fill="rgba(0,0,0,.14)"/><path d="M22 112C20 98 34 90 52 88L90 82C102 66 122 58 142 60C162 62 175 76 177 96L178 114Z" fill="${c}"/><path d="M22 112C22 106 60 104 178 106L178 114Z" fill="${dk}"/><path d="M100 76C112 66 126 62 142 63" stroke="${lt}" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M98 84l18 8M104 79l18 8M110 74l18 8" stroke="${light?dk:lt}" stroke-width="2.5" stroke-linecap="round"/><rect x="18" y="112" width="162" height="9" rx="4.5" fill="#2a2320"/><rect x="148" y="112" width="32" height="15" rx="3" fill="#2a2320"/>`;
+ else if(p.cat==='sneakers')s=`<ellipse cx="100" cy="132" rx="82" ry="6" fill="rgba(0,0,0,.14)"/><path d="M20 108C20 94 34 86 54 84L86 80C98 62 122 54 146 58C166 62 178 78 179 98L180 108Z" fill="${c}" stroke="rgba(0,0,0,.18)"/><path d="M66 98C96 94 126 82 150 68" stroke="${light?'#1f7a4d':'#f2f2ee'}" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M92 80l16 8M98 74l16 8M104 69l16 8" stroke="rgba(0,0,0,.25)" stroke-width="2.5" stroke-linecap="round"/><rect x="16" y="106" width="168" height="18" rx="9" fill="#fafaf7" stroke="rgba(0,0,0,.18)"/><path d="M24 118H176" stroke="rgba(0,0,0,.1)" stroke-width="2"/>`;
+ else if(p.cat==='kurta')s=`<path d="M70 20L88 14Q100 24 112 14L130 20L162 46L148 64L136 56L138 142L62 142L64 56L52 64L38 46Z" fill="${c}" stroke="rgba(0,0,0,.12)"/><path d="M100 56V142H138L136 56Z" fill="rgba(0,0,0,.08)"/><path d="M100 22V72" stroke="${dk}" stroke-width="2"/><circle cx="100" cy="34" r="2.4" fill="${dk}"/><circle cx="100" cy="46" r="2.4" fill="${dk}"/><circle cx="100" cy="58" r="2.4" fill="${dk}"/><path d="M66 126H136M88 22Q100 34 112 22" stroke="${emb}" stroke-width="4" stroke-dasharray="2 5" stroke-linecap="round" fill="none"/>`;
+ else if(p.cat==='women')s=`<defs><pattern id="${id}" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.8" fill="${emb}"/><circle cx="9" cy="9" r="1.2" fill="${emb}"/></pattern></defs><path d="M76 18Q100 30 124 18L150 36L142 56L132 50L142 142L58 142L68 50L58 56L50 36Z" fill="${c}"/><path d="M76 18Q100 30 124 18L150 36L142 56L132 50L142 142L58 142L68 50L58 56L50 36Z" fill="url(#${id})"/><path d="M100 50L142 142H100Z" fill="rgba(0,0,0,.07)"/><path d="M36 30C78 74 124 74 166 30L172 44C126 92 76 90 30 44Z" fill="${emb}" opacity=".6"/>`;
+ else if(p.cat==='bag'&&p.sub==='clutch')s=`<ellipse cx="100" cy="132" rx="66" ry="5" fill="rgba(0,0,0,.14)"/><path d="M52 58C60 24 140 24 148 58" stroke="#a88a3a" stroke-width="2.5" fill="none" stroke-dasharray="4 3"/><rect x="40" y="56" width="120" height="70" rx="12" fill="${c}"/><path d="M40 70Q100 106 160 70V64Q100 98 40 64Z" fill="${dk}"/><circle cx="100" cy="88" r="6" fill="${lt}"/>`;
+ else if(p.cat==='bag')s=`<ellipse cx="100" cy="140" rx="70" ry="5" fill="rgba(0,0,0,.14)"/><path d="M72 60C72 24 128 24 128 60" stroke="${c}" stroke-width="8" fill="none"/><path d="M72 60C72 24 128 24 128 60" stroke="${dk}" stroke-width="8" fill="none"/><path d="M44 58H156L166 136H34Z" fill="${c}"/><path d="M100 58H156L166 136H100Z" fill="rgba(0,0,0,.1)"/><rect x="88" y="72" width="24" height="10" rx="3" fill="${lt}"/><path d="M44 66H156" stroke="${lt}" stroke-width="2"/>`;
+ else{const dial=p.fam==='navy'?HEX.navy:'#f3f3ef',strap=p.fam==='brown'?HEX.brown:'#b8bcc4';s=`<rect x="82" y="6" width="36" height="52" rx="7" fill="${strap}"/><rect x="82" y="112" width="36" height="34" rx="7" fill="${strap}"/><path d="M82 18H118M82 30H118M82 124H118" stroke="rgba(0,0,0,.14)" stroke-width="2"/><circle cx="100" cy="85" r="38" fill="#c8ccd3"/><circle cx="100" cy="85" r="38" fill="none" stroke="rgba(0,0,0,.2)" stroke-width="2"/><circle cx="100" cy="85" r="31" fill="${dial}"/><path d="M100 85V62M100 85L116 94" stroke="${p.fam==='navy'?'#fff':'#222'}" stroke-width="3" stroke-linecap="round"/><rect x="137" y="80" width="7" height="10" rx="2" fill="#a9adb4"/>`}
+ return `<svg viewBox="0 0 200 150" ${bare?'aria-hidden="true"':`role="img" aria-label="Illustration of ${esc(p.t)}"`}>${bare?'':'<rect width="200" height="150" fill="var(--tile)"/>'}${s}</svg>`;
+}
+
+/* ---------- intent parser (prototype stand-in for the LLM → strict JSON step) ---------- */
+const CATS=[['sneakers',/\b(sneakers?|trainers?|running shoes?|joggers?|runners?)\b/],['shoes',/\b(formal shoes?|shoes?|joot[ae]y?|jut[ae]y?|oxfords?|derby|loafers?|brogues?|monk ?straps?|chelsea|boots?)\b/],['kurta',/\b(kurta|kurtay|kurtas|shalwar kameez|kameez shalwar|kameez|shalwar|sherwani)\b/],['women',/\b(lawn|chiffon|khaddar|unstitched|\d ?-?piece|dupatta|jora|ladies suit|women'?s? suit)\b/],['bag',/\b(bags?|tote|clutch|purse|crossbody|messenger|handbag|batwa)\b/],['watch',/\b(watch|watches|ghari|ghadi|chronograph)\b/]];
+const COLS=[['navy',/\b(navy( blue)?|midnight blue|dark blue)\b/],['offwhite',/\b(off[- ]?white|cream|ivory)\b/],['white',/\b(white|safaid|sufaid|safed)\b/],['black',/\b(black|kala|kaala|kaali|kali)\b/],['tan',/\b(tan|camel)\b/],['brown',/\b(brown|bhoora|bhura)\b/],['maroon',/\b(maroon|burgundy)\b/],['pink',/\b(pink|gulabi)\b/],['green',/\b(green|emerald|hara|hari)\b/],['grey',/\b(gr[ae]y)\b/],['silver',/\b(silver)\b/],['gold',/\b(gold|golden|sunehr[ai])\b/],['mustard',/\b(mustard|yellow|peela|peeli)\b/],['blue',/\b(sky blue|blue|neela|neeli)\b/]];
+const OCCS=[['wedding',/\b(shaadi|shadi|wedding|barat|baraat|walima|valima|mehndi|nikah)\b/],['eid',/\b(eid)\b/],['office',/\b(office|work|kaam|job|interview)\b/],['party',/\b(party|dinner|function)\b/],['sport',/\b(gym|sports?|running|jogging|workout)\b/],['casual',/\b(casual|rozana|daily|everyday)\b/],['winter',/\b(winter|sardi|sardiyon)\b/]];
+const STYRE=/\b(formal|classic|casual|minimal|traditional|ethnic|desi|sporty)\b/;
+const PKC=/\b(lahore|karachi|islamabad|rawalpindi|pindi|faisalabad|multan|peshawar|quetta|sialkot|pakistan)\b/;
+const AEC=/\b(dubai|abu dhabi|sharjah|ajman|uae|emirates)\b/;
+function parse(raw){
+ const q=' '+raw.toLowerCase().replace(/[’`]/g,"'")+' ';
+ const it={raw,cat:null,fam:null,col:null,occ:null,style:null,size:null,sizeReq:true,min:null,max:null,cur:null,country:null,city:null,brand:null,mode:null,det:{}};
+ for(const [k,re] of CATS)if(re.test(q)){it.cat=k;break}
+ for(const [k,re] of COLS){if(re.test(q)){it.fam=k;it.col=FAML[k];break}}
+ for(const [k,re] of OCCS)if(re.test(q)){it.occ=k;break}
+ const sm=q.match(STYRE);if(sm)it.style={ethnic:'traditional',desi:'traditional'}[sm[1]]||sm[1];
+ let m=q.match(PKC);if(m){it.country='PK';if(m[1]!=='pakistan')it.city=cap(m[1]==='pindi'?'rawalpindi':m[1])}
+ else if((m=q.match(AEC))){it.country='AE';if(!['uae','emirates'].includes(m[1]))it.city=m[1].split(' ').map(cap).join(' ')}
+ if(/\b(pkr|rs\.?|rupees?|rupay|rupaye)\b/.test(q))it.cur='PKR';else if(/\b(aed|dirhams?|dhs)\b/.test(q))it.cur='AED';else if(/\$|\b(usd|dollars?)\b/.test(q))it.cur='USD';
+ m=q.match(/\bsize\s*(\d{2}(?:\.5)?|xxl|xl|xs|s|m|l)\b/)||q.match(/\b(\d{2}) number\b/);if(m)it.size=m[1].toUpperCase();
+ const b=q.replace(/\bsize\s*\S+/g,' ').replace(/\b\d\s*-?\s*piece\b/g,' ').replace(/\b\d{2}\s*number\b/g,' ').replace(/\b\d{2}[- ]?inch(es)?\b/g,' ');
+ const nums=[...b.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(k\b|hazar\b|hazaar\b|thousand\b)?/g)].map(x=>({v:parseFloat(x[1].replace(/,/g,''))*(x[2]?1000:1),i:x.index,e:x.index+x[0].length})).filter(n=>n.v>=20);
+ if(nums.length>=2&&/^\s*(pkr|rs\.?|aed|usd)?\s*(se|to|-|–|and)\s*$/.test(b.slice(nums[0].e,nums[1].i))){it.min=Math.min(nums[0].v,nums[1].v);it.max=Math.max(nums[0].v,nums[1].v)}
+ else if(nums.length){const n=nums[0],bef=b.slice(Math.max(0,n.i-16),n.i),aft=b.slice(n.e,n.e+16);
+  if(/(above|over|more than|min|minimum|at least|kam az kam)\s*(rs\.?|pkr|aed)?\s*$/.test(bef)||/^\s*(pkr|rs|aed)?\s*se (zyada|ziada|upar|oopar)/.test(aft))it.min=n.v;else it.max=n.v}
+ const br=BRANDS.find(x=>q.includes(' '+x.toLowerCase()+' '));if(br)it.brand=br;
+ if(/\b(exact|bilkul yehi|same one|yehi wala)\b/.test(q))it.mode='exact';else if(/\b(similar|milta julta|milte julte|jaisa|jaise)\b/.test(q))it.mode='similar';
+ it.det.country=it.country?'detected':'assumed';if(!it.country)it.country=st.prof.country||'PK';
+ it.det.cur=it.cur?'detected':'assumed';if(!it.cur)it.cur=CTY[it.country].cur;
+ if(!it.size){const ps=it.cat==='kurta'?st.prof.top:SIZED.includes(it.cat)?st.prof.shoe:'';if(ps){it.size=ps;it.det.size='profile'}}
+ if(!it.mode)it.mode='similar';
+ return it;
+}
+function withFilters(it){
+ const v=id=>$('#'+id).value.trim();
+ if(v('f-cat'))it.cat=v('f-cat');
+ if(v('f-color')){it.fam=v('f-color');it.col=FAML[it.fam]}
+ if(v('f-occ'))it.occ=v('f-occ');
+ if(v('f-country')){it.country=v('f-country');it.det.country='chosen';if(it.det.cur==='assumed')it.cur=CTY[it.country].cur}
+ if(v('f-min'))it.min=+v('f-min');if(v('f-max'))it.max=+v('f-max');
+ if(v('f-size'))it.size=v('f-size').toUpperCase();
+ setPrio(v('f-prio')||'balanced',true);
+ return it;
+}
+function ask(it){
+ if(!it.cat)return{k:'cat',q:'What are you looking for?',sub:'Pick a category so we search the right retailers.',o:Object.keys(CATL).map(k=>[k,CATL[k]])};
+ if(!it.max&&!it.min){const o={PKR:[[0,10000],[10000,20000],[20000,35000]],AED:[[0,150],[150,300],[300,600]],USD:[[0,50],[50,100],[100,200]]}[it.cur];
+  return{k:'budget',q:'What is your budget?',sub:'Optional, but it helps us filter and rank better.',o:[...o.map(([a,z])=>[`${a}-${z}`,a?`${fmt(a,it.cur,0)} to ${z.toLocaleString('en-US')}`:`Under ${fmt(z,it.cur,0)}`]),['none','No limit']]}}
+ if(['shoes','sneakers'].includes(it.cat)&&!it.size)return{k:'size',q:'Which shoe size (EU)?',sub:'We will only show products that list your size.',o:S6.map(s=>[s,s])};
+ if(it.brand&&/exact|similar/.test(it.raw)===false&&!it.asked)return{k:'mode',q:`Exactly this ${it.brand} product, or similar ones too?`,sub:'Tell us whether close alternatives are welcome.',o:[['exact','Exactly this'],['similar','Similar is fine']]};
+ return null;
+}
+function intentJSON(it){return{version:'intent.v1',raw_query:it.raw,category:it.cat,color:it.col,occasion:it.occ,style:it.style,size:it.size,size_required:!!(it.size&&it.sizeReq),budget:{min:it.min,max:it.max,currency:it.cur},country:it.country,city:it.city,brand:it.brand,match_mode:it.mode,detected:it.det}}
+function chips(it){
+ const c=[];
+ c.push(['Category',it.cat?CATL[it.cat]:'Not clear yet']);
+ if(it.col)c.push(['Color',it.col]);
+ if(it.min||it.max)c.push(['Budget',it.min&&it.max?`${fmt(it.min,it.cur,0)} to ${it.max.toLocaleString('en-US')}`:it.max?`Up to ${fmt(it.max,it.cur,0)}`:`From ${fmt(it.min,it.cur,0)}`]);
+ if(it.occ)c.push(['Occasion',OCCL[it.occ]]);
+ if(it.style)c.push(['Style',it.style]);
+ if(it.size)c.push(['Size',it.size+(it.det.size==='profile'?' (from profile)':'')+(it.sizeReq?'':' (nice to have)')]);
+ if(it.city)c.push(['City',it.city]);
+ c.push(['Country',`${CTY[it.country].n}${it.det.country==='assumed'?' (assumed)':''}`]);
+ c.push(['Mode',it.mode==='exact'?'Exact product':'Similar is fine']);
+ return c.map(([k,v])=>`<span class="chip"><em>${esc(k)}</em><b>${esc(v)}</b></span>`).join('');
+}
+function editForm(it){
+ const sel=(id,opts,v)=>`<select id="${id}">${opts.map(([k,l])=>`<option value="${esc(k)}"${String(v??'')===String(k)?' selected':''}>${esc(l)}</option>`).join('')}</select>`;
+ return `<div class="panel" style="box-shadow:none;border:1px solid var(--line)"><h3>Correct what we understood</h3><div class="fgrid">
+ <div class="fld"><label for="e-cat">Category</label>${sel('e-cat',[['','Any'],...Object.entries(CATL)],it.cat)}</div>
+ <div class="fld"><label for="e-col">Color</label>${sel('e-col',[['','Any'],...Object.entries(FAML)],it.fam)}</div>
+ <div class="fld"><label for="e-occ">Occasion</label>${sel('e-occ',[['','Any'],...Object.entries(OCCL)],it.occ)}</div>
+ <div class="fld"><label for="e-sty">Style</label>${sel('e-sty',[['','Any'],...STYLES.map(s=>[s,cap(s)])],it.style)}</div>
+ <div class="fld"><label for="e-min">Budget min</label><input id="e-min" type="number" value="${it.min??''}"></div>
+ <div class="fld"><label for="e-max">Budget max</label><input id="e-max" type="number" value="${it.max??''}"></div>
+ <div class="fld"><label for="e-cur">Currency</label>${sel('e-cur',[['PKR','PKR'],['AED','AED'],['USD','USD']],it.cur)}</div>
+ <div class="fld"><label for="e-country">Country</label>${sel('e-country',[['PK','Pakistan'],['AE','UAE']],it.country)}</div>
+ <div class="fld"><label for="e-size">Size</label><input id="e-size" value="${esc(it.size??'')}"></div>
+ <div class="fld"><label for="e-mode">Match</label>${sel('e-mode',[['similar','Similar is fine'],['exact','Exact product']],it.mode)}</div>
+ </div><label class="okc"><input type="checkbox" id="e-req"${it.sizeReq?' checked':''}> My size must be available (hard filter)</label>
+ <div class="ract" style="margin-top:14px"><button class="btn pri" type="button" data-act="eapply">Search again</button><button class="btn" type="button" data-act="ecancel">Cancel</button></div></div>`;
+}
+function readEdit(){
+ const it={...st.it,det:{...st.it.det}};const v=id=>$('#'+id).value.trim();
+ it.cat=v('e-cat')||null;it.fam=v('e-col')||null;it.col=it.fam?FAML[it.fam]:null;it.occ=v('e-occ')||null;it.style=v('e-sty')||null;
+ it.min=v('e-min')?+v('e-min'):null;it.max=v('e-max')?+v('e-max'):null;it.cur=v('e-cur');
+ if(v('e-country')!==it.country){it.country=v('e-country');it.det.country='chosen'}
+ it.size=v('e-size')?v('e-size').toUpperCase():null;if(it.det.size==='profile'&&it.size)it.det.size='edited';
+ it.mode=v('e-mode');it.sizeReq=$('#e-req').checked;it.asked=true;return it;
+}
+
+/* ---------- filtering, scoring, explanations (deterministic code rules) ---------- */
+function gather(it){
+ const cands=P.filter(p=>!p.sp&&(!it.cat||p.cat===it.cat)&&RET[p.r].cty===it.country);
+ const ok=[],ex=[];
+ for(const p of cands){const v=conv(p.p,p.c,it.cur);let why=null,code=null;
+  if(it.max&&v>it.max){why=`Over budget: ${money(p.p,p.c)} vs max ${fmt(it.max,it.cur,0)}`;code='budget'}
+  else if(it.min&&v<it.min){why=`Below your minimum budget: ${money(p.p,p.c)}`;code='min'}
+  else if(p.av==='out_of_stock'){why='Out of stock per retailer site';code='stock'}
+  else if(it.size&&it.sizeReq&&p.sz&&!p.sz.includes(it.size)){why=`Size ${it.size} not listed`;code='size'}
+  if(why)ex.push({p,why,code});else ok.push(p)}
+ return{cands,ok,ex};
+}
+const keysFor=p=>['p','av','mat','col','rv',...(SIZED.includes(p.cat)?['sz']:[])];
+const has=(p,f)=>f==='p'||f==='t'?true:f==='av'?p.av!=='unknown':f==='mat'?!!p.mk:f==='col'?!!p.fam:f==='sz'?!!p.sz:f==='rv'?p.rv!=null:false;
+const src=(p,f)=>has(p,f)?(p.ev[f]||'jsonld'):null;
+function confOf(p){
+ const ks=keysFor(p),pres=ks.filter(f=>has(p,f)),miss=ks.filter(f=>!has(p,f)),llm=pres.filter(f=>src(p,f)==='llm');
+ const tier=pres.reduce((a,f)=>a+SRC[src(p,f)][1],0)/pres.length,c=.5*pres.length/ks.length+.5*tier;
+ const lvl=!miss.length&&!llm.length&&!stale(p)?'High':c>=.78?'Medium':'Low';
+ let why=`${pres.length} of ${ks.length} key fields found`;
+ if(miss.length)why+=`; no ${miss.map(f=>FL[f]).join(', ')}`;
+ if(llm.length)why+=`; ${llm.map(f=>FL[f]).join(', ')} read by AI`;
+ if(stale(p))why+='; check is old';
+ return{lvl,c,why,miss,llm};
+}
+function score(list,it,w){
+ const pref=st.prof.brands||[];
+ const rows=list.map(p=>{
+  const pk=toPKR(p.p,p.c),pv=pk/FX[it.cur];
+  const mc=[['Category',10,1]];
+  if(it.fam)mc.push(['Color',30,p.fam===it.fam?1:(REL[it.fam]||[]).includes(p.fam)?.5:0]);
+  if(it.occ)mc.push(['Occasion',25,p.occ.includes(it.occ)?1:.3]);
+  if(it.style)mc.push(['Style',15,p.sty.includes(it.style)?1:.4]);
+  if(it.size&&p.sz)mc.push(['Size',15,p.sz.includes(it.size)?1:0]);
+  if(it.max)mc.push(['Budget fit',15,pv<=it.max?1:Math.max(0,1-(pv-it.max)/it.max*3)]);
+  if(pref.includes(p.b))mc.push(['Preferred brand',10,1]);
+  const qc=[];
+  if(p.mk)qc.push(['Material',35,MQ[p.mk]]);
+  if(p.rv!=null){const n=p.rc||0;qc.push(['Rating, adjusted for review count',25,(p.rv/p.rs*n+.7*20)/(n+20)])}
+  if(p.pos.length||p.neg.length)qc.push(['Recurring review themes',25,clamp(.62+.12*p.pos.length-.17*p.neg.length,0,1)]);
+  qc.push(['Care and spec detail',15,p.care?1:.5]);
+  const agg=a=>Math.round(a.reduce((s,x)=>s+x[1]*x[2],0)/a.reduce((s,x)=>s+x[1],0)*100);
+  return{p,pk,pv,mc,qc,m:agg(mc),q:agg(qc),qCov:qc.reduce((s,x)=>s+x[1],0)/100,conf:confOf(p)};
+ });
+ const n=rows.length,mq=rows.reduce((s,r)=>s+r.q,0)/(n||1),mp=rows.reduce((s,r)=>s+r.pk,0)/(n||1),W=(w.m+w.q+w.v)||1;
+ rows.forEach(r=>{r.v=n>1?Math.round(clamp(55+(r.q-mq)*.9+(mp-r.pk)/mp*45,3,98)):60;r.t=Math.round((w.m*r.m+w.q*r.q+w.v*r.v)/W);explain(r,it);r.labels=[];r.trade=''});
+ rows.sort((a,b)=>b.t-a.t||a.pk-b.pk);
+ if(n){const mx=(f,pool)=>pool.reduce((a,b)=>b[f]>a[f]?b:a,pool[0]);
+  mx('m',rows).labels.push('Best Match');
+  const vp=rows.filter(r=>r.conf.lvl!=='Low');if(vp.length)mx('v',vp).labels.push('Best Value');
+  const qp=rows.filter(r=>r.qCov>=.6);if(qp.length)mx('q',qp).labels.push('Best Quality Evidence');
+  if(n>1&&vp.length)vp.reduce((a,b)=>b.pk<a.pk?b:a).labels.push('Best Budget');
+  rows.forEach((r,i)=>{if(i>0&&i<6&&!r.labels.length){r.labels.push('Alternative')}if(i>0)r.trade=trade(r,rows[0])});
+ }
+ return rows;
+}
+function trade(r,top){const d=r.pk-top.pk;
+ if(d<0&&r.q<top.q)return`Saves ${disp(-d)} vs #1, with weaker quality evidence`;
+ if(d>0&&r.q>top.q)return`Stronger quality evidence than #1, costs ${disp(d)} more`;
+ if(d<0)return`Saves ${disp(-d)} vs #1`;
+ if(r.m>top.m)return`Closer to your request than #1, but lower overall`;
+ return`Lower overall score than #1 (${r.t} vs ${top.t})`;
+}
+function explain(r,it){
+ const p=r.p,R=RET[p.r],wy=[],wn=[];
+ if(it.fam){if(p.fam===it.fam)wy.push(`Color matches your request: ${p.col}`);else if((REL[it.fam]||[]).includes(p.fam))wy.push(`Close color: ${p.col} (you asked for ${it.col})`);else wn.push(`Color is ${p.col}, not ${it.col}`)}
+ if(it.occ){if(p.occ.includes(it.occ))wy.push(`Retailer lists it for ${OCCL[it.occ]}`);else wn.push(`Not described for ${OCCL[it.occ]}`)}
+ if(it.max){if(r.pv<=it.max)wy.push(`Within budget: ${money(p.p,p.c)} of ${fmt(it.max,it.cur,0)} max`);else wn.push(`Over your budget by ${fmt(r.pv-it.max,it.cur,0)}`)}
+ if((st.prof.brands||[]).includes(p.b))wy.push('One of your preferred brands');
+ if(p.mk){if(MQ[p.mk]>=.78)wy.push(`${p.mat} (retailer spec)`);else if(MQ[p.mk]<.55)wn.push(`${p.mat}: weaker durability signal than leather or natural fabric`)}else wn.push('Material not stated on the page: unknown');
+ if(p.rv!=null){if(p.rv/p.rs>=.86)wy.push(`${p.rv}/${p.rs} from ${p.rc} reviews on ${R.n}`);else if(p.rv/p.rs<.8)wn.push(`Lower rating: ${p.rv}/${p.rs} from ${p.rc} reviews`)}else wn.push('No ratings found on the page');
+ p.pos.forEach(s=>wy.push(s));p.neg.forEach(s=>wn.push(s));
+ if(p.av==='unknown')wn.push('Stock not stated on the page: check with the retailer');
+ if(p.av==='preorder')wn.push('Pre-order only, per retailer site');
+ if(it.size&&SIZED.includes(p.cat)){if(!p.sz)wn.push('Size list not found on the page');else if(p.sz.includes(it.size))wy.push(`Size ${it.size} is listed`);else wn.push(`Size ${it.size} not listed`)}
+ r.conf.llm.forEach(f=>wn.push(`${cap(FL[f])} was read by AI from page text (lower confidence)`));
+ if(stale(p))wn.push(`Price and stock were checked over ${st.cfg.stale} min ago and may be outdated`);
+ r.wy=wy;r.wn=wn;
+}
+function compute(){const it=st.it,g=gather(it);return{g,rows:score(g.ok,it,st.w),sp:P.find(p=>p.sp&&p.cat===it.cat&&RET[p.r].cty===it.country)}}
+
+/* ---------- search run with staged progress ---------- */
+function plan(it){
+ const n=CATN[it.cat]||'clothing',c=it.col?it.col+' ':'',cn=CTY[it.country].n,o=it.occ?' '+it.occ:'';
+ const qs=[`"${c}${n}"${o}`,`${c}${(SYN[it.cat]||['fashion'])[0]}${it.style?' '+it.style:''}`,`${n} online ${it.city||cn}`,it.brand?`${it.brand} ${n}`:`${n} price ${it.cur}${it.max?' under '+it.max:''}`];
+ if(it.occ)qs.push(`${it.occ} ${n} ${cn}`);
+ if(it.size)qs.push(`${n} size ${it.size} ${cn}`);
+ return qs.slice(0,6);
+}
+const STG=['Searching','Extracting','Comparing','Ranking'];
+let runTok=0;
+async function runSearch(fast){
+ const tok=++runTok,it=st.it;st.at=Date.now();st.job='job_'+Math.random().toString(16).slice(2,10);st.ref=null;
+ show('progress');
+ $('#p-job').textContent=`Job ${st.job} · in production the page polls GET /api/search/${st.job} (or listens over SSE) while workers run`;
+ $('#stages').innerHTML=STG.map((s,i)=>`<div class="stg" id="stg${i}"><i></i>${s}</div>`).join('');
+ const log=$('#plog');log.innerHTML='';
+ const g=gather(it),qs=plan(it),pk=it.country==='PK',tav=g.cands.length+6,serp=Math.max(3,g.cands.length-1);
+ const L=[[0,'h','Understanding the request'],[0,'',`Intent parsed into JSON: category=${it.cat||'any'}, color=${it.col||'any'}, budget=${it.max?'≤ '+fmt(it.max,it.cur,0):'any'}, occasion=${it.occ||'any'}, country=${it.country}`],[0,'h',`Query planner: ${qs.length} focused queries`],...qs.map(x=>[0,'','  · '+x]),[0,'',`Tavily Search adapter: ${tav} URLs`],[0,'',`SerpApi Google Shopping adapter: ${serp} listings`]];
+ if(pk)L.push([0,'warn','shoehub.example: provider_timeout after 8 s, skipped. Continuing with partial results']);
+ L.push([0,'',`Merged and de-duplicated by canonical URL, SKU and title+brand: ${tav+serp} → ${g.cands.length+2} candidates`],[0,'',`Pre-ranked candidates (relevance, retailer trust, country, looks like a product page)`]);
+ L.push([1,'h',`Extracting ${g.cands.length+1} product pages`]);
+ g.cands.forEach(p=>{const fs=keysFor(p).filter(f=>has(p,f)),non=fs.filter(f=>src(p,f)!=='jsonld'),miss=keysFor(p).filter(f=>!has(p,f));
+  L.push([1,non.some(f=>src(p,f)==='llm')||miss.length?'warn':'ok',`${RET[p.r].d}/products/${slug(p.t)} → ${non.length?non.map(f=>`${FL[f]} from ${SRC[src(p,f)][0]}`).join(', '):'JSON-LD Product + Offer, all key fields'}${miss.length?` · not found: ${miss.map(f=>FL[f]).join(', ')} (kept as unknown)`:''}`])});
+ L.push([1,'warn',`${pk?'rangbazaar':'gulfstyle'}.example/collections/${slug(CATN[it.cat]||'sale')} → category listing, not a product page. Dropped`]);
+ L.push([2,'h','Normalizing and validating'],[2,'',`Currencies confirmed from retailer country, not from the symbol. Sizes mapped to EU, colors to ${Object.keys(FAML).length} families`],[2,'',`Hard filters: ${g.ok.length} eligible, ${g.ex.length} filtered out${g.ex.length?' ('+summarizeEx(g.ex)+')':''}`],[2,'ok','Evidence validator: every shown fact has a source URL and a timestamp. 0 unsupported claims']);
+ L.push([3,'h','Ranking'],[3,'',`Weights: personal match ${st.w.m} · quality evidence ${st.w.q} · value ${st.w.v}`],[3,'','Labels assigned: Best Match, Best Value, Best Quality Evidence, Best Budget, Alternative'],[3,'ok',`Done. ${g.ok.length} results ready`]);
+ const d=fast||RM?35:210;let cur=-1;
+ for(const [s,k,t] of L){if(tok!==runTok)return;
+  if(s!==cur){if(cur>=0)$('#stg'+cur).className='stg done';$('#stg'+s).className='stg run';$('#p-title').textContent=STG[s]+'…';cur=s}
+  const li=document.createElement('li');li.className=k;li.textContent=t;log.appendChild(li);log.scrollTop=log.scrollHeight;await sleep(k==='h'?d*1.6:d)}
+ if(tok!==runTok)return;
+ $('#stg3').className='stg done';
+ st.res=compute();
+ track('search_completed',{query:it.raw,category:it.cat,eligible:st.res.rows.length,candidates:g.cands.length,zero_result:!st.res.rows.length});
+ if(pk)track('extraction_failed',{retailer:'shoehub.example',error:'provider_timeout'});
+ await sleep(fast||RM?0:250);
+ if(location.hash!=='#results')location.hash='results';else show('results');
+}
+function summarizeEx(ex){const c={};ex.forEach(e=>c[e.code]=(c[e.code]||0)+1);const L={budget:'over budget',min:'under minimum',stock:'out of stock',size:'size not listed'};return Object.entries(c).map(([k,v])=>`${v} ${L[k]}`).join(', ')}
+
+/* ---------- rendering: search ---------- */
+const EXAMPLES=['Navy blue formal shoes for a wedding in Lahore, under 25,000 PKR','Cotton kurta for Eid in Karachi, under 8,000 PKR','Leather laptop bag for the office, under 12k','Women\'s lawn suit for Eid, under 10,000','Navy leather oxford shoes in Dubai, up to 300 AED','I need a good watch','Running shoes, size 42, under 5,000'];
+function renderSearch(){
+ $('#ex').innerHTML=EXAMPLES.map((e,i)=>`<button type="button" data-act="ex" data-i="${i}">${esc(e)}</button>`).join('');
+ const opt=(id,o)=>{$('#'+id).insertAdjacentHTML('beforeend',o.map(([k,l])=>`<option value="${esc(k)}">${esc(l)}</option>`).join(''))};
+ if($('#f-cat').options.length<2){opt('f-cat',Object.entries(CATL));opt('f-color',Object.entries(FAML));opt('f-occ',Object.entries(OCCL))}
+ const p=byId('p01'),it=parse(EXAMPLES[0]);it.size='42';const r=score(gather(it).ok,it,PRESET.balanced).find(x=>x.p.id==='p01');
+ $('#demo').innerHTML=`${art(p)}<div class="dp"><p class="tag">Example result card</p><h3 style="margin:4px 0 2px">${esc(p.t)}</h3><p style="font-size:14px;color:#555c6b">${RET[p.r].n} · <b style="color:#14161b">${money(p.p,p.c)}</b></p>
+ <div style="display:grid;gap:6px;margin-top:10px">${[['Personal match',r.m],['Quality evidence',r.q],['Value',r.v]].map(([l,v])=>`<div style="display:grid;grid-template-columns:8.5em 1fr 2em;gap:8px;align-items:center;font-size:13px"><span>${l}</span><span style="height:7px;background:#eceef3;border-radius:9px;overflow:hidden"><span style="display:block;height:100%;width:${v}%;background:#2340f0"></span></span><b style="text-align:right">${v}</b></div>`).join('')}</div>
+ <p style="font-size:13px;margin-top:10px;color:#14161b"><b>Why this:</b> ${esc(r.wy[0])}</p><p style="font-size:13px;color:#14161b"><b>Why not:</b> ${esc(r.wn[0]||'—')}</p></div>`;
+}
+function startSearch(text){
+ const raw=text.trim();if(!raw){$('#q').focus();return}
+ st.q=raw;st.it=withFilters(parse(raw));track('search_submitted',{query:raw});
+ const a=ask(st.it);
+ if(a)renderClar(a);else{$('#clar').innerHTML='';runSearch()}
+}
+function renderClar(a){
+ const it=st.it;
+ $('#clar').innerHTML=`<div class="panel" id="clarp"><h3>Here's what we understood</h3><div class="chips">${chips(it)}</div>
+ <div class="q"><p class="big">${esc(a.q)}</p><p class="mut sm">${esc(a.sub)}</p><div class="opts">${a.o.map(([k,l])=>`<button class="btn" type="button" data-act="ans" data-k="${a.k}" data-v="${esc(k)}">${esc(l)}</button>`).join('')}<button class="btn link" type="button" data-act="ans" data-k="${a.k}" data-v="">Skip</button></div></div>
+ <details style="margin-top:14px"><summary class="sm">Structured intent sent to search (JSON)</summary><pre>${esc(JSON.stringify(intentJSON(it),null,2))}</pre></details></div>`;
+ $('#clarp').scrollIntoView({behavior:RM?'auto':'smooth',block:'nearest'});
+ $('#clarp .opts .btn').focus({preventScroll:true});
+}
+function answer(k,v){
+ const it=st.it;it.asked=true;
+ if(v){if(k==='cat')it.cat=v;else if(k==='size'){it.size=v;it.det.size='answered'}else if(k==='mode')it.mode=v;else if(k==='budget'&&v!=='none'){const [a,z]=v.split('-').map(Number);it.min=a||null;it.max=z}}
+ track('clarification_answered',{question:k,answer:v||'skipped'});
+ const nx=k==='cat'?ask(it):null;
+ if(nx&&nx.k==='budget'){renderClar(nx);return}
+ $('#clar').innerHTML='';runSearch();
+}
+
+/* ---------- rendering: results ---------- */
+function availLine(p){
+ const t=`checked ${tm(checked(p))} (${ago(p.ago)})`;
+ if(p.av==='in_stock')return`<p class="av${stale(p)?' unk':''}">Available per retailer website · ${t}${stale(p)?' · may be outdated':''}</p>`;
+ if(p.av==='preorder')return`<p class="av unk">Pre-order per retailer website · ${t}</p>`;
+ if(p.av==='out_of_stock')return`<p class="av no">Out of stock per retailer website · ${t}</p>`;
+ return`<p class="av unk">Stock not stated on the page · ${t}</p>`;
+}
+const LCLS={'Best Match':'bm','Best Value':'bv','Best Quality Evidence':'bq','Best Budget':'bb','Alternative':'al'};
+function card(r,i){
+ const p=r.p,R=RET[p.r],on=st.cmp.includes(p.id);
+ const nei=r.qCov<.4;
+ return`<article class="card" id="card-${p.id}">
+ <div class="pic">${art(p)}<div class="badges">${r.labels.map(l=>`<span class="lab ${LCLS[l]}">${l}</span>`).join('')}</div>${i!=null?`<span class="rank">#${i+1}<small>score ${r.t}</small></span>`:''}</div>
+ <div class="cb">
+  <p class="ret"><b>${esc(R.n)}</b> · ${esc(R.d)}</p>
+  <h3>${esc(p.t)}</h3>
+  <div class="price"><b>${money(p.p,p.c)}</b>${p.c!==st.disp?`<span class="mut sm">≈ ${disp(r.pk)} (sample rate)</span>`:''}</div>
+  ${availLine(p)}
+  <div class="scores">
+   <div class="sr"><span>Personal match</span><span class="bar"><i style="width:${r.m}%"></i></span><b>${r.m}</b></div>
+   <div class="sr"><span>Quality (AI assessment)</span>${nei?'<span class="nei">Not enough reliable information</span>':`<span class="bar"><i style="width:${r.q}%"></i></span><b>${r.q}</b>`}</div>
+   <div class="sr"><span>Value</span><span class="bar"><i style="width:${r.v}%"></i></span><b>${r.v}</b></div>
+  </div>
+  <p class="conf">Confidence: <b class="${r.conf.lvl}">${r.conf.lvl}</b> · ${esc(r.conf.why)}</p>
+  <div class="why"><div><h4>Why this</h4><ul>${r.wy.slice(0,3).map(x=>`<li>${esc(x)}</li>`).join('')||'<li class="mut">No strong positive evidence found</li>'}</ul></div>
+  <div class="n"><h4>Why not</h4><ul>${r.wn.slice(0,3).map(x=>`<li>${esc(x)}</li>`).join('')||'<li class="mut">No drawbacks found in the evidence</li>'}</ul></div></div>
+  ${r.trade?`<p class="trd">${esc(r.trade)}</p>`:''}
+  <div class="acts">
+   <label class="chk"><input type="checkbox" data-act="cmp" data-id="${p.id}" id="cmp-${p.id}"${on?' checked':''}> Compare</label>
+   <button class="btn" type="button" data-act="ev" data-id="${p.id}">Evidence</button>
+   <button class="btn" type="button" data-act="vto" data-id="${p.id}">Try on</button>
+   <button class="btn pri" type="button" data-act="go" data-id="${p.id}">Visit retailer</button>
+  </div>
+  <div class="refs">Find: <button class="btn" type="button" data-act="ref" data-m="cheaper" data-id="${p.id}">Cheaper</button><button class="btn" type="button" data-act="ref" data-m="better" data-id="${p.id}">Better quality</button><button class="btn" type="button" data-act="ref" data-m="similar" data-id="${p.id}">Similar</button></div>
+ </div></article>`;
+}
+function spCard(p){
+ return`<article class="card spon"><div class="pic">${art(p)}<div class="badges"><span class="lab sp">Sponsored</span></div></div><div class="cb"><p class="ret"><b>${esc(RET[p.r].n)}</b> · ${esc(RET[p.r].d)}</p><h3>${esc(p.t)}</h3><div class="price"><b>${money(p.p,p.c)}</b></div>${availLine(p)}<p class="note">Paid placement. Not part of the organic ranking and not scored. Shown because it matches your category and country.</p><div class="acts"><button class="btn" type="button" data-act="ev" data-id="${p.id}">Evidence</button><button class="btn" type="button" data-act="go" data-id="${p.id}">Visit retailer</button></div></div></article>`;
+}
+function renderResults(){
+ if(!st.res||!st.it){$('#r-title').textContent='No search yet';$('#r-chips').innerHTML='';$('#r-tools').hidden=true;$('#r-cov').innerHTML='';$('#r-ref').innerHTML='';$('#r-ex').innerHTML='';
+  $('#r-grid').innerHTML=`<div class="empty"><p>Run a search to see ranked results here.</p><div class="ract"><a class="btn pri" href="#search">Start a search</a></div></div>`;return}
+ const it=st.it,{g,rows,sp}=st.res;
+ $('#r-tools').hidden=false;
+ $('#r-title').textContent=it.raw;
+ $('#r-chips').innerHTML=chips(it);
+ $('#disp').value=st.disp;
+ $('#prio').innerHTML=Object.keys(PRESET).map(k=>`<input type="radio" name="prio" id="pr-${k}" value="${k}"${st.prio===k?' checked':''}><label for="pr-${k}">${PRIOL[k]}</label>`).join('');
+ const tot=st.w.m+st.w.q+st.w.v||1;
+ $('#wts').innerHTML=[['m','Personal match'],['q','Quality evidence'],['v','Value']].map(([k,l])=>`<div class="wr"><label for="w-${k}">${l}</label><input type="range" id="w-${k}" min="0" max="100" value="${st.w[k]}" data-w="${k}"><b>${Math.round(st.w[k]/tot*100)}%</b></div>`).join('');
+ const pk=it.country==='PK',nret=new Set(g.cands.map(p=>p.r)).size,tot2=Object.values(RET).filter(r=>r.cty===it.country).length+(pk?1:0);
+ const covL=!g.cands.length?'Low':pk&&nret>=4?'Medium':nret>=2?'Medium':'Low';
+ const top3=rows.slice(0,3),rc=!rows.length?'Low':top3.every(r=>r.conf.lvl==='High')?'High':top3.some(r=>r.conf.lvl==='Low')||top3.filter(r=>r.conf.lvl==='High').length<1?'Low':'Medium';
+ $('#r-cov').innerHTML=`<div class="cov">
+  <div><h4>Search coverage</h4><p class="lv ${covL}">${covL}</p><p class="mut sm">${plan(it).length} queries · 2 providers · ${nret} of ${tot2} sample retailers returned products${pk?' · shoehub.example timed out':''} · ${CTY[it.country].n} only</p></div>
+  <div><h4>Recommendation confidence</h4><p class="lv ${rc}">${rc}</p><p class="mut sm">Based on how complete and well-sourced the top ${Math.min(3,rows.length)||0} results are</p></div>
+  <div><h4>How to read this</h4><p class="sm">${rows.length?`<b>#1 is the best match in these ${rows.length} results</b>, not the best product in the whole market.`:'No result met all your conditions.'} Prices and stock are as shown on retailer sites at the time checked.</p></div></div>`;
+ renderRefine();
+ if(!rows.length){$('#r-grid').innerHTML=emptyState(g,it);$('#r-ex').innerHTML='';return}
+ let h=rows.map((r,i)=>card(r,i));
+ if(sp)h.splice(Math.min(2,h.length),0,spCard(sp));
+ $('#r-grid').innerHTML=h.join('');
+ $('#r-ex').innerHTML=g.ex.length?`<details class="exd"><summary>${g.ex.length} candidate${g.ex.length>1?'s':''} filtered out by your conditions</summary><ul>${g.ex.map(e=>`<li><b>${esc(e.p.t)}</b> (${esc(RET[e.p.r].n)}): ${esc(e.why)}</li>`).join('')}</ul></details>`:'';
+}
+function emptyState(g,it){
+ if(!g.cands.length){const cov=Object.entries(CTY).map(([k,c])=>`${c.n}: ${[...new Set(P.filter(p=>RET[p.r].cty===k&&!p.sp).map(p=>CATL[p.cat]))].join(', ')}`);
+  return`<div class="empty"><h3>No sample retailer in ${CTY[it.country].n} covers ${esc(it.cat?CATL[it.cat]:'this request')}</h3><p class="mut" style="margin-top:8px">We won't invent recommendations. This prototype covers:</p><ul>${cov.map(c=>`<li>${esc(c)}</li>`).join('')}</ul><div class="ract"><button class="btn pri" type="button" data-act="edit">Change what we understood</button></div></div>`}
+ const c={};g.ex.forEach(e=>(c[e.code]=c[e.code]||[]).push(e));
+ const btn=[];
+ if(c.budget){const lo=Math.min(...c.budget.map(e=>conv(e.p.p,e.p.c,it.cur))),step=it.cur==='PKR'?500:10,nv=Math.ceil(lo/step)*step;btn.push(`<button class="btn pri" type="button" data-act="relax" data-k="max" data-v="${nv}">Raise max budget to ${fmt(nv,it.cur,0)}</button>`)}
+ if(c.min)btn.push(`<button class="btn" type="button" data-act="relax" data-k="min" data-v="">Remove minimum budget</button>`);
+ if(c.size)btn.push(`<button class="btn" type="button" data-act="relax" data-k="size" data-v="">Make size a nice-to-have</button>`);
+ return`<div class="empty"><h3>No product met all your conditions</h3><p class="mut" style="margin-top:8px">We found ${g.cands.length} candidate${g.cands.length>1?'s':''}, and every one was filtered out. We won't show fake recommendations instead:</p><ul>${g.ex.map(e=>`<li><b>${esc(e.p.t)}</b>: ${esc(e.why)}</li>`).join('')}</ul><div class="ract">${btn.join('')}<button class="btn" type="button" data-act="edit">Edit everything</button></div></div>`;
+}
+
+/* ---------- refine: cheaper / better / similar ---------- */
+const RML={cheaper:'Cheaper than',better:'Better quality than',similar:'Similar to',match:'Closer match than'};
+function refine(mode,id){
+ const it=st.it,base=byId(id);
+ const pool=P.filter(p=>!p.sp&&p.cat===base.cat&&RET[p.r].cty===it.country&&p.av!=='out_of_stock');
+ const all=score(pool,{...it,max:null,min:null},st.w),b=all.find(r=>r.p.id===id);
+ let rows=all.filter(r=>r.p.id!==id),note='';
+ if(mode==='cheaper'){rows=rows.filter(r=>r.pk<b.pk).sort((x,y)=>y.m-x.m);note='Ranked by personal match. Same category and country, lower price.'}
+ else if(mode==='better'){rows=rows.filter(r=>r.q>b.q+2&&r.qCov>=.5).sort((x,y)=>y.q-x.q);note='Ranked by quality evidence. Your budget is relaxed here, so some may cost more.'}
+ else if(mode==='similar'){rows.forEach(r=>r.sim=(r.p.fam===base.fam?40:(REL[base.fam]||[]).includes(r.p.fam)?20:0)+(r.p.sty.some(s=>base.sty.includes(s))?30:0)+(r.p.occ.some(s=>base.occ.includes(s))?20:0)+10*(1-Math.min(1,Math.abs(r.pk-b.pk)/b.pk)));rows.sort((x,y)=>y.sim-x.sim);note='Ranked by similarity in color, style, occasion and price.'}
+ else{rows.sort((x,y)=>y.m-x.m);note='Ranked by personal match only.'}
+ rows=rows.slice(0,4);
+ rows.forEach(r=>{r.labels=[];r.trade='';if(it.max&&r.pv>it.max)r.trade=`Over your budget by ${fmt(r.pv-it.max,it.cur,0)}`});
+ st.ref={mode,id,rows,note};
+ track('refine_used',{mode,base:id,results:rows.length});
+ if(st.route!=='results')location.hash='results';else renderRefine();
+ setTimeout(()=>$('#r-ref').scrollIntoView({behavior:RM?'auto':'smooth',block:'start'}),30);
+}
+function renderRefine(){
+ const f=st.ref;if(!f){$('#r-ref').innerHTML='';return}
+ const b=byId(f.id);
+ $('#r-ref').innerHTML=`<section class="refb" aria-label="Refined results"><div class="rt"><div><h3>${RML[f.mode]} ${esc(b.t)} (${money(b.p,b.c)})</h3><p class="mut sm">${esc(f.note)}</p></div><button class="btn" type="button" data-act="refclear">Back to all results</button></div>
+ ${f.rows.length?`<div class="grid">${f.rows.map(r=>card(r,null)).join('')}</div>`:`<p>No ${f.mode==='cheaper'?'cheaper':f.mode==='better'?'better-evidenced':'similar'} option in these sample results. We won't stretch the facts to fill this space.</p>`}</section>`;
+}
+function nlRefine(t){
+ const s=t.toLowerCase();const top=st.res?.rows[0];if(!top){toast('Run a search first');return}
+ const mode=/sast|cheap|kam (price|qeemat|keemat)|less|budget/.test(s)?'cheaper':/better|behtar|quality|acha|achi|durable|mazboot/.test(s)?'better':/similar|milt|jaisa|jaise|like/.test(s)?'similar':/match|closer|qareeb/.test(s)?'match':null;
+ if(!mode){toast('Try words like cheaper, better quality, or similar');return}
+ toast(`Understood as: ${RML[mode].toLowerCase()} #1`);refine(mode,top.p.id);
+}
+
+/* ---------- evidence dialog ---------- */
+function openDlg(title,html){$('#dlg-t').textContent=title;$('#dlg-b').innerHTML=html;const d=$('#dlg');if(!d.open)d.showModal();$('#dlg-b').scrollTop=0}
+function rowFor(id){
+ const it=st.it||{...parse(''),cat:byId(id).cat};const ok=st.res?st.res.g.ok:[];const ps=[...new Set([...ok,byId(id),...st.cmp.map(byId)])];
+ return score(ps,it,st.w).find(r=>r.p.id===id);
+}
+function evidence(id){
+ const p=byId(id),r=rowFor(id),u=url(p),ts=new Date(checked(p)).toISOString().replace(/\.\d+Z$/,'Z');
+ const raw={t:p.t,p:p.c==='PKR'?`Rs. ${p.p.toLocaleString('en-US')}`:`${p.c} ${p.p.toFixed(2)}`,av:{in_stock:'https://schema.org/InStock',preorder:'https://schema.org/PreOrder',out_of_stock:'https://schema.org/OutOfStock',unknown:''}[p.av],mat:p.mat,col:p.col,sz:p.sz?p.sz.join(', '):'',rv:p.rv!=null?`${p.rv} / ${p.rs} (${p.rc} reviews)`:''};
+ const norm={t:p.t,p:`${p.p.toFixed(2)} ${p.c}`,av:p.av,mat:p.mk?p.mat.toLowerCase():'unknown',col:p.fam?FAML[p.fam]:'unknown',sz:p.sz?JSON.stringify(p.sz):'unknown',rv:p.rv!=null?`${(p.rv/p.rs).toFixed(2)} (scale-normalized)`:'unknown'};
+ const rowsH=['t','p','av','mat','col','sz','rv'].map(f=>{const s=src(p,f),ok=has(p,f);return`<tr><td>${cap(FL[f])}</td><td>${ok?esc(raw[f]):'<span class="nf">Not found</span>'}</td><td>${esc(norm[f])}</td><td>${s?`<span class="src">${SRC[s][0]}</span>`:'—'}</td><td>${s?SRC[s][1].toFixed(2):'—'}</td></tr>`}).join('');
+ const comp=(a)=>a.map(([l,w,s])=>`<tr><td>${l}</td><td>${w}</td><td>${Math.round(s*100)}</td></tr>`).join('');
+ const rec={product_id:p.id,title:p.t,brand:p.b,category:p.cat,retailer_name:RET[p.r].n,retailer_domain:RET[p.r].d,canonical_url:u,price_amount:p.p.toFixed(2),currency:p.c,availability_status:p.av,availability_checked_at:ts,material:p.mat,color:p.col,size_options:p.sz,rating_value:p.rv,rating_scale:p.rv!=null?p.rs:null,review_count:p.rc,positive_signals:p.pos,complaints:p.neg,sponsored:!!p.sp,scores:r?{match:r.m,quality:r.q,value:r.v,total:r.t,confidence:r.conf.lvl}:null};
+ track('evidence_opened',{product:id});
+ openDlg('Evidence: '+p.t,`<p class="sm"><b>Source page:</b> <span style="overflow-wrap:anywhere">${esc(u)}</span> (fictional sample)<br><b>Checked:</b> ${ts} UTC (${tm(checked(p))} your time)</p>
+ <h4>Field evidence</h4><div class="scroll"><table><thead><tr><th>Field</th><th>Raw value on page</th><th>Normalized</th><th>Source</th><th>Confidence</th></tr></thead><tbody>${rowsH}</tbody></table></div>
+ <p class="mut sm" style="margin-top:8px">Extraction order: JSON-LD → Open Graph → visible page content → extraction provider → LLM text extraction. The LLM may read text but may not guess missing values.</p>
+ ${r?`<h4>Why this</h4><ul>${r.wy.map(x=>`<li>${esc(x)}</li>`).join('')||'<li>None found</li>'}</ul><h4>Why not</h4><ul>${r.wn.map(x=>`<li>${esc(x)}</li>`).join('')||'<li>None found</li>'}</ul>
+ <h4>Score breakdown (code rules, not AI)</h4><div class="two"><div class="scroll"><table><thead><tr><th>Personal match: ${r.m}</th><th>Weight</th><th>Score</th></tr></thead><tbody>${comp(r.mc)}</tbody></table></div><div class="scroll"><table><thead><tr><th>Quality evidence: ${r.q}</th><th>Weight</th><th>Score</th></tr></thead><tbody>${comp(r.qc)}</tbody></table></div></div>
+ <p class="sm" style="margin-top:10px">Missing evidence is left out of the average, not scored as zero. It lowers confidence instead (here: <b>${r.conf.lvl}</b>). Value ${r.v} compares this price with quality evidence across the result set. Overall ${r.t} = match × ${st.w.m} + quality × ${st.w.q} + value × ${st.w.v}, normalized.</p>`:''}
+ <details style="margin-top:16px"><summary class="sm">Normalized product record (API shape)</summary><div class="ract" style="margin-top:8px"><button class="btn" type="button" data-act="copy">Copy JSON</button></div><pre id="cpy">${esc(JSON.stringify(rec,null,2))}</pre></details>`);
+}
+
+/* ---------- compare ---------- */
+function renderCompare(){
+ $('#ncmp').hidden=!st.cmp.length;$('#ncmp').textContent=st.cmp.length;
+ const bar=$('#cbar');bar.classList.toggle('on',st.cmp.length>0&&st.route!=='compare');$('#cbar-t').textContent=`${st.cmp.length} selected`;
+ if(st.route!=='compare')return;
+ if(st.cmp.length<2){$('#cmp').innerHTML=`<div class="empty"><p>Pick ${st.cmp.length?'at least one more product':'2 to 5 products'} with the Compare checkbox on result cards.</p><div class="ract"><a class="btn pri" href="#results">Go to results</a></div></div>`;return}
+ const rows=st.cmp.map(rowFor).filter(Boolean);
+ const nf='<span class="nf">Not found</span>';
+ const bestOf=(f,lo)=>{const v=rows.map(r=>f(r));const t=lo?Math.min(...v):Math.max(...v);return v.map(x=>x===t)};
+ const line=(lab,cells,best)=>`<tr><th class="name" scope="row">${lab}</th>${cells.map((c,i)=>`<td${best&&best[i]?' class="best"':''}>${c}</td>`).join('')}</tr>`;
+ const bP=bestOf(r=>r.pk,true),bM=bestOf(r=>r.m),bQ=bestOf(r=>r.qCov<.4?-1:r.q),bV=bestOf(r=>r.v),bT=bestOf(r=>r.t);
+ $('#cmp').innerHTML=`<div class="scroll"><table class="ctab"><thead><tr><th class="name">Product</th>${rows.map(r=>`<th>${art(r.p)}<span style="display:block;margin-top:8px;color:var(--ink);font-size:14px">${esc(r.p.t)}</span><button class="btn link" type="button" data-act="cmprm" data-id="${r.p.id}">Remove</button></th>`).join('')}</tr></thead><tbody>
+ ${line('Price',rows.map(r=>`${money(r.p.p,r.p.c)}${r.p.c!==st.disp?`<br><span class="mut sm">≈ ${disp(r.pk)}</span>`:''}`),bP)}
+ ${line('Retailer',rows.map(r=>esc(RET[r.p.r].n)))}
+ ${line('Availability',rows.map(r=>r.p.av==='unknown'?nf:`${{in_stock:'In stock',preorder:'Pre-order',out_of_stock:'Out of stock'}[r.p.av]}<br><span class="mut sm">checked ${tm(checked(r.p))}</span>`))}
+ ${line('Material',rows.map(r=>r.p.mat?esc(r.p.mat):nf))}
+ ${line('Color',rows.map(r=>esc(r.p.col)))}
+ ${line('Sizes',rows.map(r=>r.p.sz?esc(r.p.sz.join(', ')):SIZED.includes(r.p.cat)?nf:'Not applicable'))}
+ ${line('Rating',rows.map(r=>r.p.rv!=null?`${r.p.rv}/${r.p.rs} (${r.p.rc} reviews)`:nf))}
+ ${line('Review highlights',rows.map(r=>r.p.pos.length?esc(r.p.pos.join('; ')):nf))}
+ ${line('Complaints',rows.map(r=>r.p.neg.length?esc(r.p.neg.join('; ')):r.p.rv!=null?'None recurring':nf))}
+ ${line('Personal match',rows.map(r=>r.m),bM)}
+ ${line('Quality evidence',rows.map(r=>r.qCov<.4?'Not enough reliable information':r.q),bQ)}
+ ${line('Value',rows.map(r=>r.v),bV)}
+ ${line('Overall',rows.map(r=>r.t),bT)}
+ ${line('Confidence',rows.map(r=>`<b class="${r.conf.lvl}">${r.conf.lvl}</b><br><span class="mut sm">${esc(r.conf.why)}</span>`))}
+ ${line('',rows.map(r=>`<button class="btn pri" type="button" data-act="go" data-id="${r.p.id}">Visit retailer</button>`))}
+ </tbody></table></div>`;
+}
+function toggleCmp(id,on){
+ if(on&&!st.cmp.includes(id)){if(st.cmp.length>=5){toast('Compare up to 5 products');const c=$('#cmp-'+id);if(c)c.checked=false;return}st.cmp.push(id);track('compare_added',{product:id})}
+ if(!on)st.cmp=st.cmp.filter(x=>x!==id);
+ $$(`#cmp-${id}`).forEach(c=>c.checked=on);renderCompare();
+}
+
+/* ---------- retailer handoff ---------- */
+function handoff(id){
+ const p=byId(id);track('product_click',{product:id,retailer:RET[p.r].d,sponsored:!!p.sp});
+ openDlg('Leaving for the retailer',`<p>You would now open the retailer's original product page:</p><pre>${esc(url(p))}</pre>
+ <p style="margin-top:12px">Checkout, payment, delivery and returns all happen on <b>${esc(RET[p.r].n)}</b>'s site. We don't sell products.</p>
+ <p class="note" style="margin-top:12px">Affiliate tracking: none in the MVP. If added later, it will be optional, disclosed here, and it will never change the ranking.</p>
+ <div class="ract" style="margin-top:16px"><button class="btn pri" type="button" disabled>Continue to retailer</button><button class="btn" type="button" data-act="close">Stay here</button></div>
+ <p class="mut sm" style="margin-top:8px">Disabled in the prototype because the retailers are fictional.</p>`);
+}
+
+/* ---------- virtual try-on ---------- */
+function quota(){const q=store.get('vto',{day:today(),used:0});return q.day===today()?q:{day:today(),used:0}}
+const POS={shoes:'left:30%;bottom:3%;width:40%',sneakers:'left:30%;bottom:3%;width:40%',kurta:'left:20%;top:22%;width:60%',women:'left:18%;top:20%;width:64%',bag:'right:4%;top:46%;width:36%',watch:'left:8%;top:50%;width:20%'};
+function vto(id,step){
+ st.vto.id=id;const p=byId(id),q=quota(),left=Math.max(0,st.cfg.vto-q.used);
+ step=step||(st.vto.consent?'upload':'consent');
+ const steps=['Consent','Photo','Generate','Result'],si={consent:0,upload:1,run:2,done:3,quota:2}[step];
+ const head=`<div class="steps">${steps.map((s,i)=>`<span class="${i===si?'on':''}">${s}</span>`).join('')}</div>`;
+ let b='';
+ if(step==='consent')b=`<p>Try-on makes an AI picture of <b>${esc(p.t)}</b> on a photo of you. Before you upload, here's exactly what happens:</p>
+ <ul><li><b>Purpose:</b> only to create this one visualization.</li><li><b>Provider:</b> your photo and the retailer's product image are sent to Google Cloud Virtual Try-On (virtual-try-on-001).</li><li><b>Storage:</b> private, behind a short-lived signed link. Deleted automatically after <b>${esc(st.prof.ret)}</b> (change in Profile). Never saved to your permanent profile.</li><li><b>Your control:</b> delete it any time from this window or your Profile.</li><li>The provider's own retention terms apply on their side as well.</li></ul>
+ <label class="okc"><input type="checkbox" id="vto-ok"> I agree to send my photo for this try-on, under the terms above.</label>
+ <div class="ract" style="margin-top:16px"><button class="btn pri" type="button" data-act="vtonext" id="vto-go" disabled>Continue</button><button class="btn" type="button" data-act="close">Cancel</button></div>`;
+ else if(step==='upload')b=`<p>Upload a clear, front-facing, full-length photo. JPG, PNG or WebP, up to 10 MB.</p>
+ <div class="fld" style="margin-top:12px"><label for="vto-file">Your photo</label><input type="file" id="vto-file" accept="image/jpeg,image/png,image/webp"></div>
+ <p class="err" id="vto-err" role="alert"></p><div id="vto-prev" style="max-width:220px;margin-top:10px"></div>
+ <p class="note" style="margin-top:12px">${left} of ${st.cfg.vto} try-ons left today. In production this limit is enforced on the server, not in the browser.</p>
+ <div class="ract" style="margin-top:16px"><button class="btn pri" type="button" data-act="vtorun" id="vto-run"${st.vto.photo?'':' disabled'}>Generate visualization</button><button class="btn" type="button" data-act="close">Cancel</button></div>`;
+ else if(step==='quota')b=`<p class="err">Daily try-on limit reached (quota_exceeded).</p><p style="margin-top:8px">You've used ${q.used} of ${st.cfg.vto} try-ons today. The limit resets tomorrow. Teams can change it in Insights › Configuration.</p><div class="ract" style="margin-top:16px"><button class="btn" type="button" data-act="close">Close</button></div>`;
+ else if(step==='run')b=`<p id="vto-st">Job queued…</p><div class="bar" style="height:10px;margin-top:12px"><i id="vto-bar" style="width:8%"></i></div><p class="mut sm" style="margin-top:10px">POST /api/try-on → job id → GET /api/try-on/{job_id} until done.</p>`;
+ else b=`<div class="vtog"><div><p class="lbl">Your photo</p><div class="vbox"><img src="${st.vto.photo}" alt="Your uploaded photo"></div></div>
+ <div><p class="lbl">Visualization</p><div class="vbox"><img src="${st.vto.photo}" alt="Your photo with ${esc(p.t)} placed on it"><div class="ov" style="${POS[p.cat]}">${art(p,true)}</div><span class="vlab">AI visualization. Actual fit and size are not guaranteed.</span></div></div></div>
+ <p class="note" style="margin-top:12px">Prototype mock-up: the product drawing is laid over your photo. In production, virtual-try-on-001 generates this image, and we check that color, pattern and logo are unchanged.</p>
+ <p class="sm" style="margin-top:10px">Photo and result auto-delete at <b>${tm(st.vto.exp)}</b>${st.prof.ret==='1 hour'?'':' (or after '+esc(st.prof.ret)+')'}. ${Math.max(0,st.cfg.vto-quota().used)} try-ons left today.</p>
+ <div class="ract" style="margin-top:14px"><button class="btn" type="button" data-act="delphoto">Delete photo now</button><button class="btn pri" type="button" data-act="go" data-id="${p.id}">Visit retailer</button></div>`;
+ openDlg('Virtual try-on',head+b);
+ if(step==='upload')$('#vto-file').addEventListener('change',onFile);
+}
+function onFile(e){
+ const f=e.target.files[0],err=$('#vto-err');err.textContent='';
+ if(!f)return;
+ if(!/^image\/(jpeg|png|webp)$/.test(f.type)){err.textContent='Please upload a JPG, PNG or WebP image (invalid_input).';e.target.value='';return}
+ if(f.size>10*1024*1024){err.textContent='That file is over 10 MB (invalid_input).';e.target.value='';return}
+ if(st.vto.photo)URL.revokeObjectURL(st.vto.photo);
+ st.vto.photo=URL.createObjectURL(f);
+ $('#vto-prev').innerHTML=`<img src="${st.vto.photo}" alt="Preview of your photo" style="border-radius:10px">`;
+ $('#vto-run').disabled=false;
+}
+async function vtoRun(){
+ const q=quota();if(q.used>=st.cfg.vto){track('vto_requested',{product:st.vto.id,error:'quota_exceeded'});vto(st.vto.id,'quota');return}
+ track('vto_requested',{product:st.vto.id});vto(st.vto.id,'run');
+ const s=[['Job queued…',15],['Processing on provider…',55],['Checking garment fidelity…',85],['Done',100]];
+ for(const [t,w] of s){await sleep(RM?80:520);const e=$('#vto-st');if(!e)return;e.textContent=t;$('#vto-bar').style.width=w+'%'}
+ q.used++;store.set('vto',q);
+ const hrs={'1 hour':1,'24 hours':24,'7 days':168}[st.prof.ret]||24;st.vto.exp=Date.now()+hrs*3600000;
+ track('vto_completed',{product:st.vto.id});vto(st.vto.id,'done');
+}
+function delPhoto(){
+ if(st.vto.photo){URL.revokeObjectURL(st.vto.photo);st.vto.photo=null;track('photo_deleted',{via:'DELETE /api/profile/photo'});toast('Photo and try-on images deleted')}else toast('No photo stored');
+ if($('#dlg').open&&$('.vtog'))$('#dlg').close();
+ renderProfile();
+}
+
+/* ---------- profile ---------- */
+function renderProfile(){
+ const f=st.prof;
+ $('#pf-country').value=f.country;$('#pf-shoe').value=f.shoe;$('#pf-top').value=f.top;$('#pf-fit').value=f.fit;$('#pf-height').value=f.height;$('#pf-colors').value=f.colors;$('#pf-ret').value=f.ret;
+ $('#pf-styles').innerHTML=STYLES.map(s=>`<label><input type="checkbox" id="pf-st-${s}" value="${s}"${f.styles.includes(s)?' checked':''}> ${cap(s)}</label>`).join('');
+ $('#pf-brands').innerHTML=BRANDS.map((b,i)=>`<label><input type="checkbox" id="pf-b-${i}" value="${esc(b)}"${f.brands.includes(b)?' checked':''}> ${esc(b)}</label>`).join('');
+ const it=st.it,inf=[];
+ if(it){if(it.city)inf.push(['city',`Shops in ${it.city}, ${CTY[it.country].n}`]);else if(it.det.country!=='assumed')inf.push(['country',`Shops in ${CTY[it.country].n}`]);
+  if(it.style)inf.push(['style',`Likes ${it.style} style`]);if(it.col)inf.push(['color',`Likes ${it.col}`]);if(it.size&&it.det.size!=='profile')inf.push(['size',`Size ${it.size}`]);if(it.max)inf.push(['budget',`Budget around ${fmt(it.max,it.cur,0)} for ${CATL[it.cat]||'this'}`])}
+ $('#inf').innerHTML=inf.length?inf.map(([k,t])=>`<li><span>${esc(t)}</span><span class="ract"><button class="btn" type="button" data-act="keep" data-k="${k}">Keep</button><button class="btn" type="button" data-act="forget" data-k="${k}">Forget</button></span></li>`).join(''):'<li class="mut">Nothing inferred yet. Run a search first.</li>';
+ $('#photo-status').textContent=st.vto.photo?`A try-on photo is stored temporarily and will be deleted at ${tm(st.vto.exp)}.`:'No try-on photo stored right now.';
+}
+function saveProfile(e){
+ e.preventDefault();const f=st.prof;
+ f.country=$('#pf-country').value;f.shoe=$('#pf-shoe').value;f.top=$('#pf-top').value;f.fit=$('#pf-fit').value;f.height=$('#pf-height').value;f.colors=$('#pf-colors').value;f.ret=$('#pf-ret').value;
+ f.styles=$$('#pf-styles input:checked').map(i=>i.value);f.brands=$$('#pf-brands input:checked').map(i=>i.value);
+ store.set('prof',f);toast('Preferences saved');
+ if(st.res){st.res=compute()}
+}
+function keepInf(k){
+ const it=st.it,f=st.prof;if(!it)return;
+ if(k==='style'&&it.style&&!f.styles.includes(it.style))f.styles.push(it.style);
+ if(k==='color'&&it.col)f.colors=f.colors?(f.colors.includes(it.col)?f.colors:f.colors+', '+it.col):it.col;
+ if(k==='size'&&it.size){if(it.cat==='kurta')f.top=it.size;else f.shoe=it.size}
+ if(k==='country'||k==='city')f.country=it.country;
+ store.set('prof',f);toast('Saved to your preferences');renderProfile();
+}
+
+/* ---------- insights ---------- */
+function renderInsights(){
+ $$('#itabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===st.tab)));
+ const E=st.ev,c=n=>E.filter(e=>e.name===n).length,srch=c('search_completed'),zero=E.filter(e=>e.name==='search_completed'&&e.payload.zero_result).length;
+ let h='';
+ if(st.tab==='an'){
+  const hb=(l,v,max,txt)=>`<div class="hb"><span>${l}</span><span class="bar"><i style="width:${Math.round(v/max*100)}%"></i></span><b>${txt??v.toLocaleString('en-US')}</b></div>`;
+  h=`<h3>This session (live from your clicks)</h3><div class="kpis" style="margin:12px 0 30px">
+  <div><b>${srch}</b><span>Searches completed</span></div><div><b>${srch?Math.round(zero/srch*100):0}%</b><span>Zero-result rate</span></div><div><b>${c('product_click')}</b><span>Retailer clicks</span></div><div><b>${c('compare_added')}</b><span>Compare adds</span></div><div><b>${c('refine_used')}</b><span>Refines</span></div><div><b>${c('vto_requested')}</b><span>Try-on requests</span></div></div>
+  <h3>Last 7 days</h3><p class="mut sm" style="margin:4px 0 12px">Sample figures to show the dashboard layout. Not measured.</p>
+  <div class="kpis"><div><b>1,284</b><span>Searches</span></div><div><b class="a">82%</b><span>Search success rate</span></div><div><b>71%</b><span>Top-3 relevance (labelled sample)</span></div><div><b>88%</b><span>Extraction completeness</span></div><div><b>0.0%</b><span>Unsupported-claim rate</span></div><div><b>23%</b><span>Product click-through</span></div><div><b>6.1%</b><span>Zero-result rate</span></div><div><b>$0.041</b><span>Cost per successful search</span></div></div>
+  <div class="two" style="margin-top:30px"><div><h3 style="margin-bottom:8px">Decision funnel</h3>${hb('Searches',1284,1284)}${hb('Results shown',1206,1284)}${hb('Compared or refined',402,1284)}${hb('Retailer click',296,1284)}${hb('Try-on used',61,1284)}</div>
+  <div><h3 style="margin-bottom:8px">Where extracted facts came from</h3>${hb('JSON-LD',58,100,'58%')}${hb('Open Graph',14,100,'14%')}${hb('Visible page content',12,100,'12%')}${hb('Extraction provider',9,100,'9%')}${hb('LLM text extraction',7,100,'7%')}</div></div>
+  <h3 style="margin:30px 0 8px">Event log (this session)</h3>${E.length?`<div class="scroll"><table class="stack"><thead><tr><th>Time (UTC)</th><th>Event</th><th>Payload</th></tr></thead><tbody>${E.slice(0,40).map(e=>`<tr><td>${esc(e.ts.slice(11,19))}</td><td><b>${esc(e.name)}</b></td><td><code>${esc(JSON.stringify(e.payload))}</code></td></tr>`).join('')}</tbody></table></div>`:'<p class="mut">No events yet. Search, compare or click a retailer and they show up here.</p>'}`;
+ }else if(st.tab==='ev'){
+  const G=[['Fake price, stock, material, rating or review evidence shown','Field-level evidence audit on the 100-prompt set; any unsupported value fails the build'],['Retailer link opens the wrong product','Canonical URL check: title, SKU/GTIN on the landing page must match'],['Photo processed without consent, or kept after expiry','Consent gate tests, signed-URL expiry tests, deletion job tests'],['Sponsored placement changes the organic score','Ranking computed before sponsored slots are inserted; diff test'],['A failed search shown as a success','Partial-failure tests: provider timeout, rate limit, extraction failure']];
+  const T=[['Intent understanding','100–200 representative queries, required fields checked by a person','Not measured yet'],['Search coverage','Relevant domains/products per test query; zero-result and duplicate rates','Not measured yet'],['Extraction','Precision and recall per field: price, currency, title, retailer, URL, availability, material','Not measured yet'],['Hallucination','Unknown fields must be null. Any invented value blocks release','Enforced by rule in this prototype'],['Freshness','Checked time visible; stale threshold configurable','Shown on every card'],['Ranking','Top-3 relevance and correctness of reasons against human labels','Not measured yet'],['Try-on fidelity','Color, pattern and logo preserved; failures logged','Not measured yet'],['Privacy','Expiry, deletion, unauthorized access, consent','Not measured yet'],['Reliability','Timeouts, rate limits, partial failure, retries, duplicate jobs','Partial results demonstrated'],['Performance and cost','Latency, tokens, extraction credits, try-on cost, cache hit rate','Not measured yet']];
+  h=`<h3>Release is blocked if any of these happens</h3><div class="scroll" style="margin-top:10px"><table class="stack"><thead><tr><th>Blocker</th><th>How we test it</th></tr></thead><tbody>${G.map(g=>`<tr><td><b>${esc(g[0])}</b></td><td>${esc(g[1])}</td></tr>`).join('')}</tbody></table></div>
+  <h3 style="margin-top:30px">Evaluation plan</h3><div class="scroll" style="margin-top:10px"><table class="stack"><thead><tr><th>Area</th><th>Method and target</th><th>Prototype status</th></tr></thead><tbody>${T.map(t=>`<tr><td><b>${esc(t[0])}</b></td><td>${esc(t[1])}</td><td>${esc(t[2])}</td></tr>`).join('')}</tbody></table></div>
+  <p class="note" style="margin-top:16px">The 100-prompt dataset covers Pakistan plus 1–2 target markets, several price ranges, exact and similar queries, incomplete queries, lesser-known brands, out-of-stock items, pages without material, and fake or duplicate listings. Each prompt has a hand-written expected meaning and list of acceptable products.</p>`;
+ }else{
+  const M=[['Intent parsing and hard clarifications','intent.parse','GPT-6.2 Sol, fallback Claude Sonnet 5.6'],['Product data from page text','extract.text','Claude Haiku 5.5 or GPT-6.1 Terra'],['Color and style from images (optional)','vision.attrs','GPT-6.1 Terra or a Gemini vision model'],['Review summaries','reviews.summarize','GPT-6.2 Sol or Claude Sonnet 5.6'],['Recommendation explanations','explain.draft','GPT-6.2 Sol'],['Virtual try-on','tryon.render','Google Cloud virtual-try-on-001'],['Embeddings (only if needed)','embed.similar','Chosen by benchmark']];
+  h=`<form id="cfgf"><h3>Limits and freshness</h3><div class="fgrid" style="margin-top:10px;max-width:640px">
+  <div class="fld"><label for="cfg-vto">Try-ons per user per day</label><input id="cfg-vto" type="number" min="0" max="20" value="${st.cfg.vto}"></div>
+  <div class="fld"><label for="cfg-stale">Price/stock counts as stale after (min)</label><input id="cfg-stale" type="number" min="5" max="1440" value="${st.cfg.stale}"></div></div>
+  <div class="ract" style="margin-top:12px"><button class="btn pri" type="submit">Save configuration</button></div></form>
+  <div class="two" style="margin-top:30px"><div><h3>Cache TTLs</h3><div class="scroll" style="margin-top:8px"><table><thead><tr><th>Data</th><th>TTL</th></tr></thead><tbody><tr><td>Price and stock</td><td>30 min</td></tr><tr><td>Search results</td><td>2 h</td></tr><tr><td>Product description and specs</td><td>7 days</td></tr><tr><td>Try-on input and output</td><td>${esc(st.prof.ret)}</td></tr></tbody></table></div><p class="mut sm" style="margin-top:6px">Cache keys include country, currency, retailer and query context.</p></div>
+  <div><h3>Default ranking weights</h3><div class="scroll" style="margin-top:8px"><table><thead><tr><th>Score</th><th>Weight</th></tr></thead><tbody><tr><td>Personal match</td><td>40%</td></tr><tr><td>Quality evidence</td><td>35%</td></tr><tr><td>Value</td><td>25%</td></tr></tbody></table></div><p class="mut sm" style="margin-top:6px">Starting point only; tuned after user tests and the offline benchmark.</p></div></div>
+  <h3 style="margin-top:30px">Model routing (IDs live in environment config)</h3><div class="scroll" style="margin-top:8px"><table class="stack"><thead><tr><th>Task</th><th>Alias</th><th>Starting model</th></tr></thead><tbody>${M.map(m=>`<tr><td>${esc(m[0])}</td><td><code>${esc(m[1])}</code></td><td>${esc(m[2])}</td></tr>`).join('')}</tbody></table></div>
+  <h3 style="margin-top:30px">Country settings</h3><div class="scroll" style="margin-top:8px"><table class="stack"><thead><tr><th>Country</th><th>Currency</th><th>Sizes</th><th>Languages</th><th>Occasions</th><th>Retailers</th></tr></thead><tbody>
+  <tr><td><b>Pakistan</b></td><td>PKR</td><td>EU shoes, S–XXL</td><td>English, Roman Urdu, Urdu</td><td>Wedding (barat, walima, mehndi), Eid, office</td><td>7 sample</td></tr>
+  <tr><td><b>UAE</b></td><td>AED</td><td>EU / UK shoes, S–XXL</td><td>English, Arabic later</td><td>Eid, office, party</td><td>2 sample</td></tr></tbody></table></div>`;
+ }
+ $('#ipane').innerHTML=h;
+}
+
+/* ---------- how it works ---------- */
+function renderHow(){
+ const F=[['Browser UI','Search, cards, compare, try-on','ui','UI'],['API','FastAPI, versioned schemas','code','Code'],['Intent parser','User text → strict JSON, validated by Pydantic','ai','AI'],['Query planner','3–6 focused queries','code','Code'],['Search providers','Tavily and SerpApi behind adapters','ext','External'],['Candidate URLs','Merge, de-duplicate, pre-rank','code','Code'],['Extractor','JSON-LD → OG → DOM → provider → LLM','ai','AI + code'],['Normalizer','Currency, sizes, colors, variants','code','Code'],['Evidence validator','No source, no claim','code','Code'],['Ranking engine','Filters → 3 scores → labels','code','Code'],['Explanations','LLM drafts from scores and evidence only','ai','AI'],['Results API','Partial results if a retailer fails','code','Code']];
+ const S=[['Frontend','React + TypeScript + Tailwind (spec suggests Next.js App Router)'],['UI components','shadcn/ui + Radix, React Hook Form + Zod'],['Backend API','Python FastAPI + Pydantic v2'],['Database','PostgreSQL; pgvector only if semantic similarity is needed'],['Jobs and cache','Redis + Celery workers'],['Page extraction','Firecrawl first, Playwright fallback where permitted'],['Search','Tavily Search or SerpApi Google Shopping, via adapters'],['AI gateway','LiteLLM or a small internal adapter'],['Monitoring','Sentry, structured logs, Langfuse or LangSmith'],['Try-on','Google Cloud virtual-try-on-001']];
+ const A=[['POST','/api/search','Parse the request and start a search job'],['GET','/api/search/{session_id}','Progress and results'],['POST','/api/search/{id}/clarify','Answer a question or correct preferences'],['POST','/api/compare','Compare 2–5 product IDs'],['POST','/api/refine','Cheaper, better or similar, with an explicit mode'],['POST','/api/try-on','Create a try-on job after consent and quota checks'],['GET','/api/try-on/{job_id}','Try-on status and result'],['DELETE','/api/profile/photo','Delete the photo and derived files'],['GET','/api/health','System and dependency health']];
+ const D=['users','user_preferences','search_sessions','search_queries','products','offers','retailers','product_evidence','recommendations','tryon_jobs','events'];
+ $('#how').innerHTML=`<h2>How it works</h2><p class="mut" style="margin:6px 0 24px;max-width:70ch">A modular monolith with background workers. AI is used only where language is involved; filters, currency, scoring and validation are fixed code rules, so the same input always ranks the same way.</p>
+ <ol class="flow">${F.map(f=>`<li class="${f[2]}"><em>${f[3]}</em><b>${f[0]}</b><span>${f[1]}</span></li>`).join('')}</ol>
+ <div class="two" style="margin-top:40px"><div><h3>Planned stack</h3><div class="scroll" style="margin-top:8px"><table class="stack"><thead><tr><th>Part</th><th>Tools</th></tr></thead><tbody>${S.map(s=>`<tr><td><b>${s[0]}</b></td><td>${esc(s[1])}</td></tr>`).join('')}</tbody></table></div></div>
+ <div><h3>API endpoints</h3><div class="scroll" style="margin-top:8px"><table class="stack"><thead><tr><th>Method</th><th>Path</th><th>Purpose</th></tr></thead><tbody>${A.map(a=>`<tr><td>${a[0]}</td><td><code>${esc(a[1])}</code></td><td>${esc(a[2])}</td></tr>`).join('')}</tbody></table></div>
+ <h3 style="margin-top:24px">Database tables</h3><div class="chips" style="margin-top:8px">${D.map(d=>`<span class="chip"><code>${d}</code></span>`).join('')}</div><p class="mut sm" style="margin-top:8px">Products and offers are separate: one product can be sold by several retailers at different prices and stock.</p></div></div>
+ <h3 style="margin-top:40px">Build order</h3><div class="pri3" style="margin-top:12px"><div><b>1</b><h4 style="font-size:16px">Trustworthy data</h4><p class="sm">Search → extraction → normalized, sourced data → ranking</p></div><div><b>2</b><h4 style="font-size:16px">Decision tools</h4><p class="sm">Compare, refine, cheaper / better / similar</p></div><div><b>3</b><h4 style="font-size:16px">Virtual try-on</h4><p class="sm">Only after the search data is reliable</p></div></div>
+ <div class="two" style="margin-top:40px"><div><h3>In the MVP</h3><ul><li>Natural-language search in English and Roman Urdu</li><li>Hybrid filters and country detection</li><li>One short clarifying question when needed</li><li>Sourced extraction with timestamps and confidence</li><li>Three separate scores, labels, why this / why not</li><li>Compare, refine, retailer handoff</li><li>Try-on with consent, quota and auto-delete</li><li>Analytics and evaluation set</li></ul></div>
+ <div><h3>Not in the MVP</h3><ul><li>Checkout, payments, shipping, returns, inventory</li><li>Merchant portal, retailer dashboards, brand feeds</li><li>Permanent wardrobe, social features, subscriptions, AI buying on your behalf</li><li>A complete catalogue for every country, or continuous crawling</li><li>Training our own foundation model</li></ul></div></div>`;
+}
+
+/* ---------- routing ---------- */
+const ROUTES=['search','results','compare','profile','insights','how'];
+function show(v){
+ st.route=v;
+ $$('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
+ $$('nav a').forEach(a=>{if(a.dataset.nav===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+ if(v==='results')renderResults();
+ if(v==='profile')renderProfile();
+ if(v==='insights')renderInsights();
+ if(v==='how')renderHow();
+ renderCompare();
+ window.scrollTo(0,0);
+}
+function route(){const r=location.hash.slice(1);show(ROUTES.includes(r)?r:'search')}
+function setPrio(k,silent){st.prio=k;st.w={...PRESET[k]};if(!silent&&st.res){st.res=compute();renderResults();track('priority_changed',{priority:k})}}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+ const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act,id=t.dataset.id;
+ if(a==='cmp')return;
+ if(a==='ex'){$('#q').value=EXAMPLES[+t.dataset.i];startSearch($('#q').value)}
+ else if(a==='ans')answer(t.dataset.k,t.dataset.v);
+ else if(a==='ev')evidence(id);
+ else if(a==='go')handoff(id);
+ else if(a==='vto'){vto(id)}
+ else if(a==='vtonext'){st.vto.consent=true;track('vto_consent_given',{});vto(st.vto.id,'upload')}
+ else if(a==='vtorun')vtoRun();
+ else if(a==='delphoto')delPhoto();
+ else if(a==='close')$('#dlg').close();
+ else if(a==='ref')refine(t.dataset.m,id);
+ else if(a==='refclear'){st.ref=null;renderRefine()}
+ else if(a==='cmpclear'){st.cmp=[];$$('[data-act=cmp]').forEach(c=>c.checked=false);renderCompare()}
+ else if(a==='cmprm')toggleCmp(id,false);
+ else if(a==='edit'){if(!st.it){location.hash='search';return}if(st.route!=='results')location.hash='results';setTimeout(()=>{$('#res-edit').innerHTML=editForm(st.it);$('#e-cat').focus()},40)}
+ else if(a==='ecancel')$('#res-edit').innerHTML='';
+ else if(a==='eapply'){st.it=readEdit();$('#res-edit').innerHTML='';track('intent_edited',intentJSON(st.it));runSearch(true)}
+ else if(a==='relax'){const k=t.dataset.k;if(k==='max')st.it.max=+t.dataset.v;if(k==='min')st.it.min=null;if(k==='size')st.it.sizeReq=false;track('constraint_relaxed',{constraint:k});runSearch(true)}
+ else if(a==='copy'){const s=$('#cpy').textContent;navigator.clipboard?.writeText(s).then(()=>toast('Copied'),()=>toast('Copy blocked: select the text instead'))}
+ else if(a==='export'){openDlg('Your data',`<p class="sm">Everything this prototype holds about you. In production this comes from a data-export endpoint.</p><div class="ract" style="margin-top:10px"><button class="btn" type="button" data-act="copy">Copy JSON</button></div><pre id="cpy">${esc(JSON.stringify({preferences:st.prof,last_search:st.it?intentJSON(st.it):null,compare_list:st.cmp,tryon_photo_stored:!!st.vto.photo,events:st.ev.slice(0,50)},null,2))}</pre>`)}
+ else if(a==='wipe'){$('#wipe-confirm').innerHTML=`<div class="note" style="margin-top:12px"><p><b>Delete preferences, search history, compare list and photos?</b> This can't be undone.</p><div class="ract" style="margin-top:10px"><button class="btn pri" type="button" data-act="wipeyes">Yes, delete everything</button><button class="btn" type="button" data-act="wipeno">Cancel</button></div></div>`}
+ else if(a==='wipeno')$('#wipe-confirm').innerHTML='';
+ else if(a==='wipeyes'){if(st.vto.photo)URL.revokeObjectURL(st.vto.photo);store.clear();Object.assign(st,{it:null,res:null,ref:null,cmp:[],ev:[],q:''});st.vto={photo:null,id:null,consent:false,exp:0};st.prof={country:'PK',shoe:'',top:'',fit:'',height:'',colors:'',styles:[],brands:[],ret:'24 hours'};$('#wipe-confirm').innerHTML='';renderProfile();renderCompare();toast('All your data was deleted')}
+ else if(a==='keep')keepInf(t.dataset.k);
+ else if(a==='forget'){t.closest('li').remove();toast('Forgotten. It won\'t be used as a preference')}
+});
+document.addEventListener('change',e=>{
+ const t=e.target;
+ if(t.dataset.act==='cmp')toggleCmp(t.dataset.id,t.checked);
+ else if(t.name==='prio')setPrio(t.value);
+ else if(t.id==='disp'){st.disp=t.value;renderResults()}
+ else if(t.id==='vto-ok')$('#vto-go').disabled=!t.checked;
+});
+document.addEventListener('input',e=>{
+ const t=e.target;
+ if(t.dataset.w){st.w[t.dataset.w]=+t.value;st.prio='custom';if(st.res){st.res=compute();const tot=st.w.m+st.w.q+st.w.v||1;$$('#wts .wr').forEach(r=>{const i=r.querySelector('input');r.querySelector('b').textContent=Math.round(st.w[i.dataset.w]/tot*100)+'%'});$$('#prio input').forEach(i=>i.checked=false);clearTimeout(st.wt);st.wt=setTimeout(()=>{renderGridOnly()},60)}}
+ if(t.id==='q')st.q=t.value;
+});
+function renderGridOnly(){const {rows,sp}=st.res;if(!rows.length)return;let h=rows.map((r,i)=>card(r,i));if(sp)h.splice(Math.min(2,h.length),0,spCard(sp));$('#r-grid').innerHTML=h.join('')}
+document.addEventListener('submit',e=>{
+ if(e.target.id==='sf'){e.preventDefault();startSearch($('#q').value)}
+ else if(e.target.id==='rf'){e.preventDefault();nlRefine($('#rfq').value)}
+ else if(e.target.id==='pf')saveProfile(e);
+ else if(e.target.id==='cfgf'){e.preventDefault();st.cfg.vto=clamp(+$('#cfg-vto').value||0,0,20);st.cfg.stale=clamp(+$('#cfg-stale').value||90,5,1440);store.set('cfg',st.cfg);if(st.res)st.res=compute();toast('Configuration saved')}
+});
+$('#q').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();startSearch($('#q').value)}});
+$('#itabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){st.tab=b.dataset.tab;renderInsights()}});
+window.addEventListener('hashchange',route);
+
+/* ---------- boot (keeps state across page reloads in the viewer) ---------- */
+function start(d){
+ d=d||{};
+ if(d.it){st.it=d.it;st.q=d.q||'';st.w=d.w||st.w;st.prio=d.prio||st.prio;st.disp=d.disp||'PKR';st.cmp=d.cmp||[];st.ev=d.ev||[];st.res=compute()}
+ $('#q').value=st.q;
+ renderSearch();route();
+}
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({q:st.q,it:st.it,w:st.w,prio:st.prio,disp:st.disp,cmp:st.cmp,ev:st.ev.slice(0,60)}));
+if(hot?.ready)hot.ready(start);else start(hot?.data??{});
+}
+</script>
+</body>
+</html>
